@@ -18,7 +18,8 @@ def threshold_for(season, cfg):
     return cfg.season_thresholds.get(season["phase"], cfg.base_threshold)
 
 
-def assess(season, forecast, lightning, cfg, now_local=None, tutiempo=None, ingredients=None):
+def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, upstream=None,
+           satellite=None, smn=None):
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     thr = threshold_for(season, cfg)
@@ -78,14 +79,47 @@ def assess(season, forecast, lightning, cfg, now_local=None, tutiempo=None, ingr
     else:
         lines.append("Storms on their way: lightning data unavailable.")
 
-    if tutiempo:
-        # Shadow source: shown and logged, but it doesn't change the level until it proves itself.
-        if tutiempo["storm_hours"]:
-            first = tutiempo["storm_hours"][0]
-            lines.append(f"Tutiempo: thunderstorms forecast from {first['date']} {first['hour']}.")
-        elif tutiempo["storm_days"]:
-            lines.append(f"Tutiempo: thunderstorms possible on {', '.join(d['date'] for d in tutiempo['storm_days'][:3])}.")
+    if upstream:
+        stations = upstream["stations"]
+        stormy = [x for x in stations if x["thunder_minutes_ago"] is not None
+                  and x["distance_km"] <= cfg.upstream_max_km and x["station"] != "SUMU"]
+        home = next((x for x in stations if x["station"] == "SUMU"), None)
+        if stormy:
+            level = raise_to("watch")
+            names = ", ".join(f"{x['name']} ({x['distance_km']} km {x['direction']})" for x in stormy[:3])
+            lines.append(f"Upstream airports: thunder reported at {names} in the last {cfg.upstream_thunder_hours:.0f} h.")
+        if home and ((home["pressure_1h"] is not None and home["pressure_1h"] <= cfg.pressure_drop_1h)
+                     or (home["pressure_3h"] is not None and home["pressure_3h"] <= cfg.pressure_drop_3h)):
+            level = raise_to("watch")
+            lines.append(f"Pressure at Carrasco is falling fast ({home['pressure_1h']} hPa in 1 h, "
+                         f"{home['pressure_3h']} hPa in 3 h).")
+        gusty = [x for x in stations if x["max_gust_kt"] and x["max_gust_kt"] >= cfg.gust_kt
+                 and x["distance_km"] <= cfg.upstream_max_km]
+        if gusty:
+            g = max(gusty, key=lambda x: x["max_gust_kt"])
+            lines.append(f"Strong gusts at {g['name']}: {g['max_gust_kt'] * 1.852:.0f} km/h.")
+        if not stormy and not gusty:
+            lines.append("Upstream airports: no thunder or strong gusts reported.")
+
+    if satellite:
+        near = [x for x in satellite["storms"] if x["distance_km"] <= cfg.satellite_near_km]
+        if near:
+            first = near[0]
+            level = raise_to("watch")
+            lines.append(f"Satellite: storm clouds building {first['distance_km']} km {first['direction']} "
+                         f"(tops {first['coldest_c']} C, {len(near)} area{'s' if len(near) > 1 else ''} "
+                         f"within {cfg.satellite_near_km:.0f} km). Experimental.")
         else:
-            lines.append("Tutiempo: no thunderstorms in its 7-day forecast.")
+            lines.append(f"Satellite: no fast-growing storm clouds within {cfg.satellite_near_km:.0f} km.")
+
+    if smn:
+        if smn["alerts"]:
+            a = smn["alerts"][0]
+            level = raise_to("watch")
+            where = a["area"].title() or f"an area {a['distance_km']} km away"
+            lines.append(f"Argentina SMN: {a['level']} alert for {a['phenomenon'].lower()} in {where}"
+                         f"{' and more' if len(smn['alerts']) > 1 else ''}.")
+        else:
+            lines.append("Argentina SMN: no storm alerts near the Río de la Plata.")
 
     return {"level": level, "lines": lines}

@@ -23,6 +23,27 @@ class Config:
     # Day ahead (12 to 48 h): 42% warned, 44% false. Weaker, so it only raises a watch.
     ingredients_day1: dict = field(default_factory=lambda: {"kind": "combo", "cape": 500, "li": 0, "rain": 1})
 
+    # Upstream stations (METAR). Thresholds are first guesses until the upstream replay says otherwise.
+    upstream_thunder_hours: float = 2.0       # thunder reported in the last 2 h counts
+    upstream_max_km: float = 400.0
+    pressure_drop_1h: float = -2.0            # hPa in 1 h at Carrasco: a sharp drop
+    pressure_drop_3h: float = -3.0            # hPa in 3 h
+    gust_kt: float = 35.0                     # about 65 km/h
+
+    # Satellite cloud tops (GOES-19 band 13). Common nowcasting rules of thumb, not yet tuned here.
+    satellite_box_deg: float = 4.0            # degrees around home to read
+    satellite_minutes_apart: int = 30
+    satellite_cold_k: float = 243.0           # tops at -30 C or colder
+    satellite_cooling_k: float = 8.0          # cooled at least 8 K in 30 min
+    satellite_was_cloud_k: float = 273.0      # 30 min earlier it was already cloud (0 C or colder)
+    satellite_min_pixels: int = 15
+    satellite_cell_deg: float = 0.5
+    satellite_near_km: float = 150.0
+
+    # Argentina SMN warnings (CAP feed): storm-related areas within this distance count.
+    smn_max_km: float = 300.0
+    smn_max_docs: int = 60
+
     # Layer 3: satellite lightning (GOES-19 GLM).
     watch_radius_km: float = 400.0
     recent_minutes: int = 10

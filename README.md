@@ -80,12 +80,6 @@ python -m pytest -q tests
 `python -m stormwatch.replay --start 2023-01-01 --out results` (or run the "Storm replay" workflow).
 It needs Open-Meteo's archive APIs and Iowa State's METAR archive.
 
-## Second opinion: tutiempo.net (comparison only)
-
-With a `TUTIEMPO_KEY` secret (free, register at api.tutiempo.net), its storm icons are shown on the page and logged
-in `log.jsonl` on the `data` branch next to our level, but never change alerts. After a few weeks the log shows
-whether it caught storms we missed.
-
 ## Known limits and guesses
 
 - All thresholds in `stormwatch/config.py` are first guesses until we replay past storms.
