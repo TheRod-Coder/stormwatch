@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"   # GitHub may run this a few minutes late
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Only send a WhatsApp test message"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,11 +31,20 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Send a WhatsApp test message
+        if: ${{ inputs.test_alert }}
+        env:
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+        run: python -m stormwatch --test-alert
+
       - name: Load the alert memory from the last run
+        if: ${{ !inputs.test_alert }}
         run: |
           git fetch --depth=1 origin data 2>/dev/null && git show origin/data:state.json > state.json || echo '{}' > state.json
 
       - name: Check the weather and send WhatsApp alerts
+        if: ${{ !inputs.test_alert }}
         env:
           STORMWATCH_LAT: ${{ secrets.STORMWATCH_LAT }}
           STORMWATCH_LON: ${{ secrets.STORMWATCH_LON }}
@@ -42,6 +56,7 @@ jobs:
           cp state.json out/state.json
 
       - name: Publish the outlook for the web page
+        if: ${{ !inputs.test_alert }}
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

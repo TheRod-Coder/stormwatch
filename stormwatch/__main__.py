@@ -54,7 +54,12 @@ def main(argv=None):
     ap.add_argument("--state", type=Path, help="alert memory between runs (read and written)")
     ap.add_argument("--notify", action="store_true", help="send WhatsApp alerts when the level changes")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--test-alert", action="store_true", help="send one WhatsApp test message and stop")
     args = ap.parse_args(argv)
+    if args.test_alert:
+        ok = send_whatsapp("*Stormwatch test*\nWhatsApp alerts are working. You'll get a message when a storm is on its way.")
+        print("Test alert sent." if ok else "Test alert NOT sent: add CALLMEBOT_PHONE and CALLMEBOT_APIKEY secrets.")
+        return 0 if ok else 1
     cfg = Config()
     if args.lat is not None:
         cfg.lat = float(args.lat)
