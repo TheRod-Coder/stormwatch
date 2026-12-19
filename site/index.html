@@ -293,7 +293,7 @@ function drawRainWind(s) {
       bar.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "title")).textContent =
         `${when(h.t)}: ${r} mm (${h.rain_prob ?? "–"}% chance), gusts ${Math.round(h.gust_kmh)} km/h`;
     }
-    if (start.getHours() === 0 || i === 0)
+    if (start.getHours() === 0 || (i === 0 && start.getHours() < 21))
       el("text", { x: L + i * bw, y: H - B + 16 }, start.toLocaleDateString([], { weekday: "short" }));
     if (start.getHours() % 6 === 0) el("text", { x: L + i * bw, y: H - B + 30 }, String(start.getHours()).padStart(2, "0") + "h");
   });

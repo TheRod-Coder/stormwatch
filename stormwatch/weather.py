@@ -58,7 +58,8 @@ def storm_hours(forecast, ingredients, lightning, threshold, now):
 
 
 def calm_hour(h, spans, cfg):
-    if any(a <= h["t"] < b for a, b in spans):
+    end = h["t"] + timedelta(hours=1)
+    if any(a < end and h["t"] < b for a, b in spans):   # the hour overlaps a flagged span
         return False
     rain = h["rain_mm"] or 0
     prob = h["rain_prob"] if h["rain_prob"] is not None else 0
