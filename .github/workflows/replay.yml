@@ -8,7 +8,7 @@ on:
         default: "2023-01-01"
   push:
     branches: [better-storm-predictions]
-    paths: ["stormwatch/replay.py", ".github/workflows/replay.yml"]
+    paths: ["stormwatch/**", ".github/workflows/replay.yml"]
 
 permissions:
   contents: write
@@ -24,6 +24,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Smoke test the live check (prints only, sends nothing)
+        run: python -m stormwatch
+
       - name: Replay past storms
         run: python -m stormwatch.replay --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Save the results on this branch

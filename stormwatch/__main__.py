@@ -10,6 +10,7 @@ from .alerts import decide, message
 from .assess import assess, threshold_for
 from .config import Config
 from .forecast import fetch_forecast
+from .ingredients import fetch_ingredients
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
 from .push import push_public_key, send_push
@@ -111,11 +112,15 @@ def main(argv=None):
     season = safe("season", fetch_season, errors)
     forecast = safe("forecast", lambda: fetch_forecast(cfg), errors)
     lightning = safe("lightning", lambda: fetch_lightning(cfg), errors)
+    ingredients = safe("ingredients", lambda: fetch_ingredients(cfg), errors)
     tutiempo = safe("tutiempo", lambda: fetch_tutiempo(cfg), errors)
-    result = assess(season, forecast, lightning, cfg, tutiempo=tutiempo)
+    result = assess(season, forecast, lightning, cfg, tutiempo=tutiempo, ingredients=ingredients)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["tutiempo"] = tutiempo
+    status["ingredients"] = None if not ingredients else {
+        "models": ingredients["models"],
+        "windows": [{"start": w["start"].isoformat(), "models": w["models"]} for w in ingredients["windows"]]}
 
     if args.log:
         append_log(args.log, status, now)

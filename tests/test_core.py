@@ -171,3 +171,18 @@ def test_combo_rule_uses_whatever_a_model_has():
     assert rule_fires({"cape": None, "lifted_index": None, "precipitation": 0, "weather_code": 95}, rule)
     assert rule_fires({"cape": 600, "lifted_index": None, "precipitation": 1.2, "weather_code": None}, rule)
     assert not rule_fires({"cape": 600, "lifted_index": None, "precipitation": 0.2, "weather_code": 3}, rule)
+
+
+def test_ingredients_signals_and_assess():
+    from datetime import timezone
+    from stormwatch.ingredients import signals
+    now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+    w = lambda h: now + timedelta(hours=h)
+    calm = {"cape": 100, "lifted_index": 3, "precipitation": 0.0, "weather_code": 3}
+    stormy = {"cape": 900, "lifted_index": None, "precipitation": 3.0, "weather_code": None}
+    mw = {"gfs_seamless": {w(0): calm, w(6): stormy}, "icon_seamless": {w(0): calm, w(6): dict(calm, weather_code=95)}}
+    sig = signals(mw, CFG, now)
+    assert sig[w(0)] == [] and sig[w(6)] == ["gfs_seamless", "icon_seamless"]
+    ing = {"windows": [{"start": w(15), "models": ["gfs_seamless"]}]}
+    r = assess(None, None, {"storms": []}, CFG, ingredients=ing)
+    assert r["level"] in ("watch", "warning") and any("GFS" in line for line in r["lines"])
