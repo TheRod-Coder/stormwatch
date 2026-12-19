@@ -17,6 +17,7 @@ from .ingredients import fetch_ingredients
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
+from .weather import calm_spells, fetch_weather, storm_hours
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
 from .push import push_public_key, send_push
@@ -132,8 +133,12 @@ def main(argv=None):
     upstream = safe("upstream", lambda: fetch_upstream(cfg), errors)
     satellite = safe("satellite", lambda: fetch_satellite(cfg), errors)
     smn = safe("smn", lambda: fetch_smn(cfg), errors)
+    weather = safe("weather", lambda: fetch_weather(cfg), errors)
+    if weather:
+        spans = storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), datetime.now(timezone.utc))
+        weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))
     result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                    satellite=satellite, smn=smn)
+                    satellite=satellite, smn=smn, weather=weather)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["satellite"] = satellite
@@ -143,6 +148,10 @@ def main(argv=None):
     status["ingredients"] = None if not ingredients else {
         "models": ingredients["models"],
         "windows": [{"start": w["start"].isoformat(), "models": w["models"]} for w in ingredients["windows"]]}
+
+    status["weather"] = None if not weather else {
+        "now": weather["now"], "calm": weather["calm"],
+        "hours": [h for h in weather["hours"] if h["t"] + timedelta(hours=1) > now]}
 
     if args.log:
         append_log(args.log, status, now)

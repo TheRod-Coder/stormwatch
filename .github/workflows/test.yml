@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+      - name: Smoke test the live check (prints only, sends nothing)
+        run: python -m stormwatch --out out/status.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: status
+          path: out/status.json

@@ -46,6 +46,17 @@ class Config:
     satellite_cell_deg: float = 0.5
     satellite_near_km: float = 150.0
 
+    # Everyday weather at home (Open-Meteo best match). Wind and heavy rain raise a watch on their own.
+    wind_gust_kmh: float = 60.0               # forecast gusts this strong in the next 12 h
+    wind_within_h: int = 12
+    heavy_rain_3h_mm: float = 20.0            # rain in 3 hours, next 24 h
+    heavy_rain_within_h: int = 24
+    calm_rain_mm: float = 0.2                 # a calm hour: almost no rain,
+    calm_rain_prob: float = 40.0              # rain unlikely,
+    calm_gust_kmh: float = 40.0               # no strong gusts, no thunder, no storm layer flagging it
+    calm_min_hours: int = 3
+    pressure_history_hours: int = 24
+
     # Argentina SMN warnings (CAP feed): storm-related areas within this distance count.
     smn_max_km: float = 300.0
     smn_max_docs: int = 60
