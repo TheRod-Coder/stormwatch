@@ -314,3 +314,13 @@ def test_pressure_history_for_home():
              "hpa": 1012 - h * 0.2, "gust_kt": None, "wind_kt": 8, "wind_dir": 120} for h in range(30, -1, -1)]
     home = summarise(rows, CFG, now)[0]
     assert len(home["pressure_history"]) == 25 and home["wind_kt"] == 8
+
+
+def test_strike_summary():
+    import numpy as np
+    from stormwatch.lightning import strike_summary
+    lat = np.array([-34.0, -34.85, -33.0]); lon = np.array([-57.0, -56.2, -58.0]); age = np.array([25.0, 3.2, 1.0])
+    out = strike_summary(lat, lon, age, CFG)
+    assert out["strike_count"] == 3 and out["strikes"][0][2] == 1.0          # newest first
+    assert out["nearest_strike"]["minutes_ago"] == 3 and out["nearest_strike"]["km"] < 10
+    assert strike_summary(np.empty(0), np.empty(0), np.empty(0), CFG)["nearest_strike"] is None

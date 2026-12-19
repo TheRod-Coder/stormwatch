@@ -50,6 +50,8 @@
   textarea { width: 100%; height: 90px; margin-top: 10px; background: #0b0f13; color: var(--text);
              border: 1px solid var(--line); border-radius: 8px; font: 12px ui-monospace, monospace; }
   .legend { margin-top: 4px; }
+  .thunder { margin-top: 10px; font-size: 16px; }
+  .thunder b { color: var(--watch); }
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; }
   .arrow { display: inline-block; }
   footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
@@ -66,6 +68,7 @@
   <div class="banner" id="banner">
     <div class="level" id="level">…</div>
     <div class="what" id="what"></div>
+    <div class="thunder" id="thunder"></div>
   </div>
 
   <section id="alerts" hidden>
@@ -112,9 +115,13 @@
       <svg id="pressure" width="100%" height="150" role="img" aria-label="Air pressure at Carrasco airport"></svg>
     </section>
     <section class="wide">
-      <h2>Lightning in the last 10 minutes</h2>
+      <h2>Thunder and lightning, last 30 minutes</h2>
       <div class="muted" id="radar-time"></div>
       <div id="map"></div>
+      <div class="muted legend"><span class="key" style="background:#fff3b0"></span>strike, brighter is newer
+        <span class="key" style="background:#f0883e;border-radius:50%"></span>storm coming toward you
+        <span class="key" style="background:#8b98a5;border-radius:50%"></span>other storm
+        <span class="key" style="background:#d29922"></span>airport reporting thunder</div>
       <table id="storms"><thead><tr>
         <th>Where</th><th class="num">Distance</th><th class="num">Speed toward you</th><th class="num">Arrival</th>
       </tr></thead><tbody></tbody></table>
@@ -177,6 +184,7 @@ function render(s) {
                 : `Normal season. Alerts start at ${Math.round(s.threshold * 100)}% of forecast runs.`);
   } else { $("season-phase").textContent = "Unavailable"; }
 
+  drawThunder(s);
   drawNow(s);
   drawChart(s);
   drawRainWind(s);
@@ -232,6 +240,24 @@ const SKY = { 0: "Clear sky", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcas
 const when = iso => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
 // Wind direction is where it blows FROM; the arrow points where it blows TO.
 const arrow = deg => `<span class="arrow" style="transform:rotate(${(deg + 180) % 360}deg)">↑</span>`;
+
+// One plain line about thunder under the banner, from satellite lightning and airport reports.
+function drawThunder(s) {
+  const l = s.lightning, el = $("thunder");
+  const up = (s.upstream && s.upstream.stations || []).filter(x => x.thunder_minutes_ago != null);
+  const bits = [];
+  if (!l) bits.push("Lightning data unavailable right now.");
+  else if (!l.nearest_strike) bits.push(`No lightning within ${s.area.radius_km} km in the last 30 minutes.`);
+  else {
+    const n = l.nearest_strike, coming = (l.storms || []).filter(x => x.eta_hours != null)
+      .sort((a, b) => a.eta_hours - b.eta_hours)[0];
+    bits.push(`<b>⚡ Lightning ${n.km} km ${n.direction}</b>, ${n.minutes_ago < 1 ? "just now" : n.minutes_ago + " min ago"}` +
+      ` (${l.strike_count} strikes in 30 min).`);
+    if (coming) bits.push(`A storm is heading this way, arriving in about ${eta(coming.eta_hours)}.`);
+  }
+  if (up.length) bits.push("Thunder reported at " + up.slice(0, 3).map(x => x.name).join(", ") + ".");
+  el.innerHTML = bits.join(" ");
+}
 
 function drawNow(s) {
   const w = s.weather, up = (s.upstream && s.upstream.stations || []).find(x => x.station === "SUMU");
@@ -330,7 +356,7 @@ function drawStorms(s) {
   const l = s.lightning, tbody = document.querySelector("#storms tbody");
   tbody.innerHTML = "";
   if (!map) {
-    map = L.map("map", { attributionControl: true }).setView([s.area.lat, s.area.lon], 6);
+    map = L.map("map", { attributionControl: true, preferCanvas: true }).setView([s.area.lat, s.area.lon], 6);
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
       { attribution: "© OpenStreetMap, © CARTO", maxZoom: 12 }).addTo(map);
   }
@@ -338,6 +364,15 @@ function drawStorms(s) {
   if (layer) layer.remove();
   layer = L.layerGroup().addTo(map);
   L.circle([s.area.lat, s.area.lon], { radius: s.area.radius_km * 1000, color: "#58a6ff", weight: 1, fill: false }).addTo(layer);
+  (l && l.strikes || []).slice().reverse().forEach(([la, lo, age]) => {       // oldest first, newest on top
+    const fresh = Math.max(0, 1 - age / 30);
+    L.circleMarker([la, lo], { radius: 2 + 1.5 * fresh, stroke: false, fillColor: fresh > .66 ? "#ffffff" : "#fff3b0",
+      fillOpacity: .25 + .7 * fresh, interactive: false }).addTo(layer);
+  });
+  (s.upstream && s.upstream.stations || []).filter(x => x.thunder_minutes_ago != null && x.lat != null).forEach(x =>
+    L.marker([x.lat, x.lon], { icon: L.divIcon({ className: "", iconSize: [18, 18],
+      html: '<div style="width:18px;height:18px;background:#d29922;border-radius:4px;color:#000;font:bold 12px/18px sans-serif;text-align:center">⚡</div>' }) })
+      .bindTooltip(`${x.name}: thunder ${x.thunder_minutes_ago} min ago`).addTo(layer));
   L.circleMarker([s.area.lat, s.area.lon], { radius: 6, color: "#fff", fillColor: "#58a6ff", fillOpacity: 1 })
     .bindTooltip("Montevideo").addTo(layer);
   if (!l) { $("storm-summary").textContent = "Unavailable"; return; }
@@ -345,7 +380,7 @@ function drawStorms(s) {
   const coming = storms.filter(x => x.eta_hours != null).sort((a, b) => a.eta_hours - b.eta_hours);
   if (!storms.length) {
     $("storm-summary").textContent = "None nearby";
-    $("storm-detail").textContent = `No lightning within ${s.area.radius_km} km in the last 10 minutes.`;
+    $("storm-detail").textContent = `No active storm within ${s.area.radius_km} km in the last 10 minutes.`;
   } else if (coming.length) {
     const c = coming[0];
     $("storm-summary").textContent = `Arriving in about ${eta(c.eta_hours)}`;
@@ -357,7 +392,7 @@ function drawStorms(s) {
   }
   storms.forEach(x => {
     const color = x.eta_hours != null ? "#f0883e" : "#8b98a5";
-    L.circleMarker([x.lat, x.lon], { radius: Math.min(4 + Math.sqrt(x.flashes), 18), color, fillColor: color, fillOpacity: .5 })
+    L.circleMarker([x.lat, x.lon], { radius: Math.min(8 + Math.sqrt(x.flashes), 24), color, weight: 2, fill: false })
       .bindTooltip(`${x.flashes} flashes, ${Math.round(x.nearest_km)} km ${compass(x.direction)}`).addTo(layer);
     const tr = tbody.insertRow();
     tr.insertCell().textContent = compass(x.direction);

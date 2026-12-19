@@ -81,6 +81,7 @@ def summarise(rows, cfg, now):
             "station": st, "name": STATIONS.get(st, st),
             "distance_km": round(distance_km(cfg.lat, cfg.lon, last["lat"], last["lon"])),
             "direction": compass(bearing_deg(cfg.lat, cfg.lon, last["lat"], last["lon"])),
+            "lat": round(last["lat"], 2), "lon": round(last["lon"], 2),
             "last_report": last["t"].isoformat(), "weather": last["wx"],
             "thunder_minutes_ago": round((now - thunder[-1]["t"]).total_seconds() / 60) if thunder else None,
             "pressure_1h": pressure_change(obs, 1, now), "pressure_3h": pressure_change(obs, 3, now),

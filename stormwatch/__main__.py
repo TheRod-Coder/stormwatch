@@ -59,6 +59,8 @@ def build_status(cfg, season, forecast, lightning, result, errors, now):
         },
         "lightning": None if not lightning else {
             "as_of": lightning["as_of"].isoformat(), "recent_flashes": lightning["recent_flashes"],
+            "strikes": lightning.get("strikes", []), "strike_count": lightning.get("strike_count", 0),
+            "nearest_strike": lightning.get("nearest_strike"),
             "storms": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in s.items()}
                        for s in lightning["storms"][:20]],
         },
@@ -124,6 +126,9 @@ def main(argv=None):
         cfg.lat = float(args.lat)
     if args.lon is not None:
         cfg.lon = float(args.lon)
+    # Work from home rounded to about 10 km. The public file lists distances to storms and airports, which
+    # could otherwise pinpoint the exact home; 10 km makes no difference to storm warnings.
+    cfg.lat, cfg.lon = round(cfg.lat, 1), round(cfg.lon, 1)
 
     errors = []
     season = safe("season", fetch_season, errors)
