@@ -1,0 +1,56 @@
+# Stormwatch (prototype)
+
+Early storm warnings for Montevideo, built for a dog with epilepsy who suffers during storms.
+It combines three free, live layers:
+
+1. **Season**: El Nino strength from NOAA CPC's monthly index. A moderate or strong El Nino lowers the warning threshold.
+2. **Next 48 hours**: Open-Meteo ensemble forecasts (ECMWF 51 runs, GFS 31, ICON 40). The share of runs showing
+   a storm (CAPE >= 1000 J/kg and rain >= 1 mm in an hour) in each 3-hour window is the storm probability.
+3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
+   into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
+
+Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (storm likely within 12 h, or arriving within 8 h),
+`imminent` (arriving within 1 h, or lightning within 30 km).
+
+## How it runs online
+
+- `.github/workflows/check.yml` runs the check every 5 minutes on GitHub Actions (free for public repositories).
+  It publishes `status.json` to the `data` branch and sends WhatsApp alerts when the level changes.
+- `.github/workflows/pages.yml` publishes the web page in `site/` to GitHub Pages. The page reads the live
+  `status.json` and refreshes every minute.
+
+### One-time setup (Rod)
+
+1. **WhatsApp key (CallMeBot):** save +34 613 01 49 37 in your contacts, then send it the WhatsApp message
+   `I allow callmebot to send me messages`. It replies with your API key.
+2. **Secrets:** in the repository on GitHub, open Settings > Secrets and variables > Actions, and add:
+   - `CALLMEBOT_PHONE`: your number with country code, e.g. +598...
+   - `CALLMEBOT_APIKEY`: the key from step 1
+   - `STORMWATCH_LAT` and `STORMWATCH_LON`: your home location (optional; default is central Montevideo).
+     The public page only shows it rounded to about 10 km.
+3. **Web page:** Settings > Pages > Source: GitHub Actions.
+
+Alert rules: a message when the level rises; an "all clear" when it drops back to clear after a warning;
+the level must stay lower for an hour before it counts as dropped, so a flickering storm doesn't spam you.
+
+## Run locally
+
+```
+pip install -r requirements.txt
+python -m stormwatch            # Montevideo
+python -m stormwatch --lat -34.88 --lon -56.05 --json
+python -m stormwatch --out out/status.json --state state.json   # what the workflow runs (add --notify to send)
+python -m pytest -q tests
+```
+
+## Known limits and guesses
+
+- All thresholds in `stormwatch/config.py` are first guesses until we replay past storms.
+- ECMWF ensemble data is 3-hourly, so its hourly rain is spread out and may fall below the 1 mm rule.
+- Storm motion uses two snapshots only. Storms more than about 300 km away often weaken before arriving.
+- CallMeBot is free but unofficial, with no delivery guarantee. Meta's official WhatsApp API (about US$0.011 per alert
+  in Uruguay) can replace it later by changing `stormwatch/notify.py`.
+- GitHub can run scheduled jobs a few minutes late, and pauses them in public repositories after 60 days without
+  activity (it emails first; one click turns them back on).
+
+Data: NOAA CPC, NOAA GOES-19 GLM (AWS Open Data), Open-Meteo (CC BY 4.0, non-commercial free tier).

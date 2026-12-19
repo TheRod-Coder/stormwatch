@@ -1,0 +1,47 @@
+"""Decide when to send a WhatsApp alert, without flooding the phone.
+
+Rules:
+- Alert when the level rises above the last level we alerted about.
+- Alert "all clear" when it falls back to clear after a warning or imminent alert.
+- The alerted level only steps down after the level has stayed lower for an hour,
+  so a storm that flickers in and out does not send a message every 5 minutes."""
+from datetime import datetime, timedelta
+
+from .assess import LEVELS
+
+STEP_DOWN_AFTER = timedelta(minutes=60)
+TITLES = {
+    "watch": "Storm watch: storms possible in the next 12 to 48 hours",
+    "warning": "STORM WARNING: storm likely within hours",
+    "imminent": "STORM IMMINENT: storm arriving now or within the hour",
+    "clear": "All clear: the storm has passed",
+}
+
+
+def decide(level, now, state):
+    """Return (message title or None, new state). now is a timezone-aware datetime."""
+    state = dict(state or {})
+    alerted = state.get("alerted_level", "clear")
+    rank, alerted_rank = LEVELS.index(level), LEVELS.index(alerted)
+    title = None
+
+    if rank > alerted_rank:
+        title = TITLES[level]
+        state["alerted_level"] = level
+        state.pop("lower_since", None)
+    elif rank < alerted_rank:
+        since = state.get("lower_since")
+        since = datetime.fromisoformat(since) if since else now
+        state["lower_since"] = since.isoformat()
+        if now - since >= STEP_DOWN_AFTER:
+            if level == "clear" and alerted in ("warning", "imminent"):
+                title = TITLES["clear"]
+            state["alerted_level"] = level
+            state.pop("lower_since", None)
+    else:
+        state.pop("lower_since", None)
+    return title, state
+
+
+def message(title, result):
+    return "*" + title + "*\n" + "\n".join("- " + line for line in result["lines"])

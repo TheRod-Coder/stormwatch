@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stormwatch Montevideo</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+  :root {
+    --bg: #0f1419; --card: #182029; --line: #2a3441; --text: #e6edf3; --muted: #8b98a5;
+    --clear: #3fb950; --watch: #d29922; --warning: #f0883e; --imminent: #f85149; --bar: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .banner { margin: 16px 0 20px; padding: 22px 24px; border-radius: 14px; background: var(--card);
+            border-left: 8px solid var(--level, var(--muted)); }
+  .banner .level { font-size: 34px; font-weight: 700; letter-spacing: .02em; color: var(--level, var(--text)); }
+  .banner .what { font-size: 18px; margin-top: 4px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+  .big { font-size: 22px; font-weight: 600; }
+  #map { height: 340px; border-radius: 8px; margin-top: 10px; background: #0b0f13; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .err { color: var(--warning); font-size: 14px; margin-top: 12px; }
+  footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Stormwatch · Montevideo</h1>
+    <span class="muted" id="updated">Loading…</span>
+  </header>
+
+  <div class="banner" id="banner">
+    <div class="level" id="level">…</div>
+    <div class="what" id="what"></div>
+  </div>
+
+  <div class="grid">
+    <section>
+      <h2>Season</h2>
+      <div class="big" id="season-phase">–</div>
+      <div class="muted" id="season-detail"></div>
+    </section>
+    <section>
+      <h2>Storms on their way</h2>
+      <div class="big" id="storm-summary">–</div>
+      <div class="muted" id="storm-detail"></div>
+    </section>
+    <section class="wide">
+      <h2>Storm chance, next 48 hours</h2>
+      <div class="muted" id="forecast-detail"></div>
+      <svg id="chart" width="100%" height="190" role="img" aria-label="Storm probability by 3-hour window"></svg>
+    </section>
+    <section class="wide">
+      <h2>Lightning in the last 10 minutes</h2>
+      <div id="map"></div>
+      <table id="storms"><thead><tr>
+        <th>Where</th><th class="num">Distance</th><th class="num">Speed toward you</th><th class="num">Arrival</th>
+      </tr></thead><tbody></tbody></table>
+    </section>
+  </div>
+  <div class="err" id="errors"></div>
+
+  <footer>
+    Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON ensembles, CC BY 4.0).
+    Lightning: NOAA GOES-19 GLM. Season: NOAA CPC. All thresholds are still being tuned.
+  </footer>
+</main>
+
+<script src="config.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>
+const LEVELS = {
+  clear:    { name: "Clear",    color: "var(--clear)",    what: "No storm expected soon." },
+  watch:    { name: "Watch",    color: "var(--watch)",    what: "Storms possible in the next 12 to 48 hours." },
+  warning:  { name: "Warning",  color: "var(--warning)",  what: "Storm likely within hours. Time to prepare." },
+  imminent: { name: "Imminent", color: "var(--imminent)", what: "Storm arriving now or within the hour." },
+};
+const PHASES = { strong_el_nino: "Strong El Niño", moderate_el_nino: "Moderate El Niño",
+  weak_el_nino: "Weak El Niño", neutral: "Neutral", la_nina: "La Niña" };
+const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+const compass = d => COMPASS[Math.floor(((d + 22.5) % 360) / 45)];
+const $ = id => document.getElementById(id);
+let map, layer;
+
+function ago(iso) {
+  const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+}
+
+function eta(h) {
+  if (h == null) return "–";
+  if (h < 1) return `${Math.max(5, Math.round(h * 60 / 5) * 5)} min`;
+  return `${h.toFixed(1)} h`;
+}
+
+function render(s) {
+  const lv = LEVELS[s.level] || LEVELS.clear;
+  $("banner").style.setProperty("--level", lv.color);
+  $("level").textContent = lv.name;
+  $("what").textContent = lv.what;
+  $("updated").textContent = "Updated " + ago(s.generated_at);
+
+  if (s.season) {
+    $("season-phase").textContent = PHASES[s.season.phase] || s.season.phase;
+    const elevated = ["strong_el_nino", "moderate_el_nino"].includes(s.season.phase);
+    $("season-detail").textContent = `Index ${s.season.index >= 0 ? "+" : ""}${s.season.index.toFixed(2)} (${s.season.period}). ` +
+      (elevated ? `Storm season risk elevated, so alerts start at ${Math.round(s.threshold * 100)}% of forecast runs.`
+                : `Normal season. Alerts start at ${Math.round(s.threshold * 100)}% of forecast runs.`);
+  } else { $("season-phase").textContent = "Unavailable"; }
+
+  drawChart(s);
+  drawStorms(s);
+  $("errors").textContent = (s.errors || []).length ? "Some data could not be loaded: " + s.errors.join("; ") : "";
+}
+
+function drawChart(s) {
+  const svg = $("chart"); svg.innerHTML = "";
+  const f = s.forecast;
+  if (!f) { $("forecast-detail").textContent = "Forecast unavailable."; return; }
+  $("forecast-detail").textContent = `Share of ${f.runs} forecast runs that show a storm in each 3-hour window.`;
+  const W = svg.clientWidth || 900, H = 190, L = 34, B = 34, T = 10, n = f.windows.length;
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+  const y = p => T + (H - T - B) * (1 - p), bw = (W - L) / n;
+  [0, .5, 1].forEach(p => { el("line", { x1: L, x2: W, y1: y(p), y2: y(p), stroke: "#2a3441" });
+    el("text", { x: L - 6, y: y(p) + 4, "text-anchor": "end" }, `${p * 100}%`); });
+  f.windows.forEach((w, i) => {
+    const over = w.probability >= s.threshold;
+    const bar = el("rect", { x: L + i * bw + 2, y: y(w.probability), width: Math.max(bw - 4, 1),
+      height: (H - T - B) * w.probability, rx: 2, fill: over ? "var(--warning)" : "var(--bar)" });
+    const start = new Date(w.start);
+    bar.appendChild(document.createElementNS(ns, "title")).textContent =
+      `${start.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}: ${Math.round(w.probability * 100)}%`;
+    if (start.getHours() < 3 || i === 0)
+      el("text", { x: L + i * bw + 2, y: H - B + 16 }, start.toLocaleDateString([], { weekday: "short" }));
+    if (i % 2 === 0) el("text", { x: L + i * bw + 2, y: H - B + 30 }, String(start.getHours()).padStart(2, "0") + "h");
+  });
+  el("line", { x1: L, x2: W, y1: y(s.threshold), y2: y(s.threshold), stroke: "var(--warning)", "stroke-dasharray": "4 4" });
+  el("text", { x: W - 4, y: y(s.threshold) - 4, "text-anchor": "end" }, `alert at ${Math.round(s.threshold * 100)}%`);
+}
+
+function drawStorms(s) {
+  const l = s.lightning, tbody = document.querySelector("#storms tbody");
+  tbody.innerHTML = "";
+  if (!map) {
+    map = L.map("map", { attributionControl: true }).setView([s.area.lat, s.area.lon], 6);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      { attribution: "© OpenStreetMap, © CARTO", maxZoom: 12 }).addTo(map);
+  }
+  if (layer) layer.remove();
+  layer = L.layerGroup().addTo(map);
+  L.circle([s.area.lat, s.area.lon], { radius: s.area.radius_km * 1000, color: "#58a6ff", weight: 1, fill: false }).addTo(layer);
+  L.circleMarker([s.area.lat, s.area.lon], { radius: 6, color: "#fff", fillColor: "#58a6ff", fillOpacity: 1 })
+    .bindTooltip("Montevideo").addTo(layer);
+  if (!l) { $("storm-summary").textContent = "Unavailable"; return; }
+  const storms = l.storms || [];
+  const coming = storms.filter(x => x.eta_hours != null).sort((a, b) => a.eta_hours - b.eta_hours);
+  if (!storms.length) {
+    $("storm-summary").textContent = "None nearby";
+    $("storm-detail").textContent = `No lightning within ${s.area.radius_km} km in the last 10 minutes.`;
+  } else if (coming.length) {
+    const c = coming[0];
+    $("storm-summary").textContent = `Arriving in about ${eta(c.eta_hours)}`;
+    $("storm-detail").textContent = `Storm ${Math.round(c.nearest_km)} km ${compass(c.direction)}, ` +
+      `approaching at about ${Math.round(c.closing_kmh)} km/h.`;
+  } else {
+    $("storm-summary").textContent = `${storms.length} storm${storms.length > 1 ? "s" : ""} nearby`;
+    $("storm-detail").textContent = "None are moving toward you right now.";
+  }
+  storms.forEach(x => {
+    const color = x.eta_hours != null ? "#f0883e" : "#8b98a5";
+    L.circleMarker([x.lat, x.lon], { radius: Math.min(4 + Math.sqrt(x.flashes), 18), color, fillColor: color, fillOpacity: .5 })
+      .bindTooltip(`${x.flashes} flashes, ${Math.round(x.nearest_km)} km ${compass(x.direction)}`).addTo(layer);
+    const tr = tbody.insertRow();
+    tr.insertCell().textContent = compass(x.direction);
+    [`${Math.round(x.nearest_km)} km`,
+     x.closing_kmh == null ? "–" : x.closing_kmh <= 5 ? "moving away" : `${Math.round(x.closing_kmh)} km/h`, eta(x.eta_hours)]
+      .forEach(t => { const td = tr.insertCell(); td.className = "num"; td.textContent = t; });
+  });
+  if (storms.length && !map._fitted) {
+    map.fitBounds(L.latLngBounds([[s.area.lat, s.area.lon], ...storms.map(x => [x.lat, x.lon])]).pad(0.15));
+    map._fitted = true;
+  }
+  if (!storms.length) { const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 4;
+    td.className = "muted"; td.textContent = "No storms in range."; }
+}
+
+async function load() {
+  try {
+    const r = await fetch(window.STATUS_URL + (window.STATUS_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+  } catch (e) {
+    $("updated").textContent = "Could not load the outlook (" + e.message + "). Retrying…";
+  }
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

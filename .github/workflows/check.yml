@@ -1,0 +1,53 @@
+name: Storm check
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub may run this a few minutes late
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: storm-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Load the alert memory from the last run
+        run: |
+          git fetch --depth=1 origin data 2>/dev/null && git show origin/data:state.json > state.json || echo '{}' > state.json
+
+      - name: Check the weather and send WhatsApp alerts
+        env:
+          STORMWATCH_LAT: ${{ secrets.STORMWATCH_LAT }}
+          STORMWATCH_LON: ${{ secrets.STORMWATCH_LON }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+        run: |
+          mkdir -p out
+          python -m stormwatch --out out/status.json --state state.json --notify
+          cp state.json out/state.json
+
+      - name: Publish the outlook for the web page
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q -b data
+          git add status.json state.json
+          git -c user.name="stormwatch" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Outlook $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
