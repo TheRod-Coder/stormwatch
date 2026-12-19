@@ -6,6 +6,10 @@ It combines three free, live layers:
 1. **Season**: El Nino strength from NOAA CPC's monthly index. A moderate or strong El Nino lowers the warning threshold.
 2. **Next 48 hours**: Open-Meteo ensemble forecasts (ECMWF 51 runs, GFS 31, ICON 40). The share of runs showing
    a storm (CAPE >= 1000 J/kg and rain >= 1 mm in an hour) in each 3-hour window is the storm probability.
+2b. **Storm ingredients**: ECMWF, GFS and ICON forecasts of thunder, storm energy (CAPE) and instability
+   (lifted index) with rain. Thresholds come from the replay test (`results/replay.md`): replaying 2023 to 2026
+   against thunder reports at Carrasco airport. Under 12 h ahead, one model signalling warned 67% of storms with
+   40% false alarms. A day ahead it's 42% and 44%, so that only raises a watch.
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 
@@ -70,6 +74,17 @@ python -m stormwatch --lat -34.88 --lon -56.05 --json
 python -m stormwatch --out out/status.json --state state.json   # what the workflow runs (add --notify to send)
 python -m pytest -q tests
 ```
+
+## Replay test
+
+`python -m stormwatch.replay --start 2023-01-01 --out results` (or run the "Storm replay" workflow).
+It needs Open-Meteo's archive APIs and Iowa State's METAR archive.
+
+## Second opinion: tutiempo.net (comparison only)
+
+With a `TUTIEMPO_KEY` secret (free, register at api.tutiempo.net), its storm icons are shown on the page and logged
+in `log.jsonl` on the `data` branch next to our level, but never change alerts. After a few weeks the log shows
+whether it caught storms we missed.
 
 ## Known limits and guesses
 

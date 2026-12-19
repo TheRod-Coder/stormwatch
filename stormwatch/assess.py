@@ -1,7 +1,11 @@
 """Combine the three layers into one alert level and a short message."""
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 from .geo import compass
 
 LEVELS = ["clear", "watch", "warning", "imminent"]
+MODEL_NAMES = {"ecmwf_ifs025": "ECMWF", "gfs_seamless": "GFS", "icon_seamless": "ICON"}
 PHASE_NAMES = {
     "strong_el_nino": "strong El Nino", "moderate_el_nino": "moderate El Nino",
     "weak_el_nino": "weak El Nino", "neutral": "neutral", "la_nina": "La Nina",
@@ -14,7 +18,7 @@ def threshold_for(season, cfg):
     return cfg.season_thresholds.get(season["phase"], cfg.base_threshold)
 
 
-def assess(season, forecast, lightning, cfg, now_local=None):
+def assess(season, forecast, lightning, cfg, now_local=None, tutiempo=None, ingredients=None):
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     thr = threshold_for(season, cfg)
@@ -41,6 +45,18 @@ def assess(season, forecast, lightning, cfg, now_local=None):
     else:
         lines.append("Next 48 h: forecast data unavailable.")
 
+    if ingredients:
+        hits = [w for w in ingredients["windows"] if w["models"]]
+        if hits:
+            first = hits[0]
+            hours_ahead = (first["start"] - datetime.now(timezone.utc)).total_seconds() / 3600
+            level = raise_to("warning" if hours_ahead < 12 else "watch")
+            local = first["start"].astimezone(ZoneInfo(cfg.timezone))
+            lines.append(f"Storm ingredients: {', '.join(MODEL_NAMES.get(m, m) for m in first['models'])} "
+                         f"{'signals' if len(first['models']) == 1 else 'signal'} a storm from {local:%a %H:%M}.")
+        else:
+            lines.append("Storm ingredients: no model signals a storm in the next 48 h.")
+
     if lightning:
         storms = lightning["storms"]
         if not storms:
@@ -61,5 +77,15 @@ def assess(season, forecast, lightning, cfg, now_local=None):
                 lines.append(f"Storm {where}, {moving}.")
     else:
         lines.append("Storms on their way: lightning data unavailable.")
+
+    if tutiempo:
+        # Shadow source: shown and logged, but it doesn't change the level until it proves itself.
+        if tutiempo["storm_hours"]:
+            first = tutiempo["storm_hours"][0]
+            lines.append(f"Tutiempo: thunderstorms forecast from {first['date']} {first['hour']}.")
+        elif tutiempo["storm_days"]:
+            lines.append(f"Tutiempo: thunderstorms possible on {', '.join(d['date'] for d in tutiempo['storm_days'][:3])}.")
+        else:
+            lines.append("Tutiempo: no thunderstorms in its 7-day forecast.")
 
     return {"level": level, "lines": lines}
