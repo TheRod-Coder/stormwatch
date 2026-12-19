@@ -117,3 +117,49 @@ def test_send_push_reports_expired_phone(monkeypatch):
     assert seen == ["e", "f"]
     monkeypatch.delenv("PUSH_SUBSCRIPTIONS")
     assert send_push("t", "b") == 0
+
+
+def test_tutiempo_parse_and_assess():
+    from stormwatch.tutiempo import parse
+    data = {"locality": {"name": "Montevideo"},
+            "day1": {"date": "2026-12-19", "text": "Thunderstorm"},
+            "day2": {"date": "2026-12-20", "text": "Sunny"},
+            "hour_hour": {"hour1": {"date": "2026-12-19", "hour_data": "21:00", "text": "Clear"},
+                          "hour2": {"date": "2026-12-19", "hour_data": "22:00", "text": "Thunderstorms and rain"}}}
+    t = parse(data)
+    assert [h["hour"] for h in t["storm_hours"]] == ["22:00"]
+    assert [d["date"] for d in t["storm_days"]] == ["2026-12-19"]
+    r = assess(None, None, {"storms": []}, CFG, tutiempo=t)
+    assert r["level"] == "clear"          # shadow source: logged, never raises the level
+    assert any("Tutiempo" in line for line in r["lines"])
+
+
+def test_replay_scoring():
+    from datetime import timezone
+    from stormwatch.replay import parse_metar_csv, rule_fires, score, windows_from_hourly
+    text = "station,valid,wxcodes\nSUMU,2026-12-18 21:43,TS VCSH\nSUMU,2026-12-18 12:00,M\nSUMU,2026-12-19 03:00,RA\n"
+    storms, reported = parse_metar_csv(text)
+    t = lambda h: datetime(2026, 12, 18, tzinfo=timezone.utc) + timedelta(hours=h)
+    assert storms == {t(21)} and len(reported) == 3
+    w = windows_from_hourly({"cape": {t(19): 800, t(20): 1200}, "precipitation": {t(19): 1.0, t(20): 1.5},
+                             "lifted_index": {t(19): -1, t(20): -4}, "weather_code": {t(20): 95}})
+    vals = w[t(18)]
+    assert vals["cape"] == 1200 and vals["precipitation"] == 2.5 and vals["lifted_index"] == -4
+    assert rule_fires(vals, {"kind": "thunder_code"})
+    assert rule_fires(vals, {"kind": "cape_rain", "cape": 1000, "rain": 2})
+    assert not rule_fires(vals, {"kind": "li_rain", "li": -6, "rain": 1})
+    # warned one window early still counts as a hit; a warning far from any storm is a false alarm
+    r = score({t(18), t(27)}, storms, reported | {t(18)})
+    assert (r["hits"], r["misses"], r["false_alarms"]) == (1, 0, 1)
+
+
+def test_comparison_log_keeps_recent_rows(tmp_path):
+    from datetime import timezone
+    from stormwatch.__main__ import append_log
+    p = tmp_path / "log.jsonl"
+    p.write_text('{"t": "2026-01-01T00:00+00:00", "level": "clear"}\n')
+    status = {"level": "warning", "forecast": None, "tutiempo": {"storm_hours": [{"date": "2026-12-19", "hour": "22:00"}]},
+              "lightning": {"storms": [{"nearest_km": 150.0, "eta_hours": 3.2}]}}
+    append_log(p, status, datetime(2026, 12, 19, 21, tzinfo=timezone.utc))
+    rows = p.read_text().splitlines()
+    assert len(rows) == 1 and '"eta_h": 3.2' in rows[0] and "2026-12-19 22:00" in rows[0]

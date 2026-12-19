@@ -14,7 +14,7 @@ def threshold_for(season, cfg):
     return cfg.season_thresholds.get(season["phase"], cfg.base_threshold)
 
 
-def assess(season, forecast, lightning, cfg, now_local=None):
+def assess(season, forecast, lightning, cfg, now_local=None, tutiempo=None):
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     thr = threshold_for(season, cfg)
@@ -61,5 +61,15 @@ def assess(season, forecast, lightning, cfg, now_local=None):
                 lines.append(f"Storm {where}, {moving}.")
     else:
         lines.append("Storms on their way: lightning data unavailable.")
+
+    if tutiempo:
+        # Shadow source: shown and logged, but it doesn't change the level until it proves itself.
+        if tutiempo["storm_hours"]:
+            first = tutiempo["storm_hours"][0]
+            lines.append(f"Tutiempo: thunderstorms forecast from {first['date']} {first['hour']}.")
+        elif tutiempo["storm_days"]:
+            lines.append(f"Tutiempo: thunderstorms possible on {', '.join(d['date'] for d in tutiempo['storm_days'][:3])}.")
+        else:
+            lines.append("Tutiempo: no thunderstorms in its 7-day forecast.")
 
     return {"level": level, "lines": lines}

@@ -93,12 +93,18 @@
         <th>Where</th><th class="num">Distance</th><th class="num">Speed toward you</th><th class="num">Arrival</th>
       </tr></thead><tbody></tbody></table>
     </section>
+    <section class="wide" id="tutiempo-card" hidden>
+      <h2>Second opinion: Tutiempo</h2>
+      <div class="big" id="tutiempo-summary">–</div>
+      <div class="muted" id="tutiempo-detail"></div>
+    </section>
   </div>
   <div class="err" id="errors"></div>
 
   <footer>
     Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON ensembles, CC BY 4.0).
-    Lightning: NOAA GOES-19 GLM. Season: NOAA CPC. All thresholds are still being tuned.
+    Lightning: NOAA GOES-19 GLM. Season: NOAA CPC.
+    Second opinion: <a href="https://en.tutiempo.net">tutiempo.net</a>. All thresholds are still being tuned.
   </footer>
 </main>
 
@@ -147,6 +153,7 @@ function render(s) {
 
   drawChart(s);
   drawStorms(s);
+  drawTutiempo(s.tutiempo);
   $("errors").textContent = (s.errors || []).length ? "Some data could not be loaded: " + s.errors.join("; ") : "";
 }
 
@@ -221,6 +228,22 @@ function drawStorms(s) {
   }
   if (!storms.length) { const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 4;
     td.className = "muted"; td.textContent = "No storms in range."; }
+}
+
+function drawTutiempo(t) {
+  $("tutiempo-card").hidden = !t;
+  if (!t) return;
+  if (t.storm_hours.length) {
+    const h = t.storm_hours[0];
+    $("tutiempo-summary").textContent = `Thunderstorms from ${h.hour}`;
+    $("tutiempo-detail").textContent = `${h.text}. Shown for comparison only: it doesn't trigger alerts until it proves itself here.`;
+  } else if (t.storm_days.length) {
+    $("tutiempo-summary").textContent = "Storms later this week";
+    $("tutiempo-detail").textContent = "Thunderstorms forecast on " + t.storm_days.map(d => d.date).join(", ") + ".";
+  } else {
+    $("tutiempo-summary").textContent = "No storms forecast";
+    $("tutiempo-detail").textContent = "Nothing stormy in its next 24 hours or 7 days.";
+  }
 }
 
 async function load() {

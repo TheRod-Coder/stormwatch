@@ -3,7 +3,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .alerts import decide, message
@@ -14,6 +14,7 @@ from .lightning import fetch_lightning
 from .notify import send_whatsapp
 from .push import push_public_key, send_push
 from .season import fetch_season
+from .tutiempo import fetch_tutiempo
 
 
 def safe(name, fn, errors):
@@ -62,6 +63,31 @@ def send_test_alert():
     return 0 if (wa or phones) and not errors else 1
 
 
+def append_log(path, status, now, keep_days=120):
+    """One row per run, to compare sources later (e.g. whether tutiempo caught storms we missed)."""
+    t = status.get("tutiempo") or {}
+    storms = (status.get("lightning") or {}).get("storms") or []
+    etas = [s["eta_hours"] for s in storms if s.get("eta_hours") is not None]
+    windows = (status.get("forecast") or {}).get("windows") or []
+    row = {"t": now.isoformat(timespec="minutes"), "level": status["level"],
+           "ensemble_max_12h": max((w["probability"] for w in windows[:4]), default=None),
+           "nearest_storm_km": min((s["nearest_km"] for s in storms), default=None),
+           "eta_h": min(etas, default=None),
+           "tutiempo_storm_hours": [f"{h['date']} {h['hour']}" for h in t.get("storm_hours", [])] if t else None}
+    cutoff = (now - timedelta(days=keep_days)).isoformat()
+    rows = []
+    if path.exists():
+        for line in path.read_text().splitlines():
+            try:
+                if json.loads(line)["t"] >= cutoff[:16]:
+                    rows.append(line)
+            except (ValueError, KeyError):
+                continue
+    rows.append(json.dumps(row))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(rows) + "\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Storm outlook for one location.")
     ap.add_argument("--lat", type=float, default=os.environ.get("STORMWATCH_LAT") or None)
@@ -69,6 +95,7 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, help="write the public outlook JSON here")
     ap.add_argument("--state", type=Path, help="alert memory between runs (read and written)")
     ap.add_argument("--notify", action="store_true", help="send WhatsApp and phone alerts when the level changes")
+    ap.add_argument("--log", type=Path, help="append one comparison row per run (kept for 120 days)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--test-alert", action="store_true", help="send one test alert (WhatsApp and phone) and stop")
     args = ap.parse_args(argv)
@@ -84,9 +111,14 @@ def main(argv=None):
     season = safe("season", fetch_season, errors)
     forecast = safe("forecast", lambda: fetch_forecast(cfg), errors)
     lightning = safe("lightning", lambda: fetch_lightning(cfg), errors)
-    result = assess(season, forecast, lightning, cfg)
+    tutiempo = safe("tutiempo", lambda: fetch_tutiempo(cfg), errors)
+    result = assess(season, forecast, lightning, cfg, tutiempo=tutiempo)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
+    status["tutiempo"] = tutiempo
+
+    if args.log:
+        append_log(args.log, status, now)
 
     if args.state:
         state = json.loads(args.state.read_text()) if args.state.exists() else {}
