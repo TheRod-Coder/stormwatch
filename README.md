@@ -30,6 +30,15 @@ Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (storm likely w
      The public page only shows it rounded to about 10 km.
 3. **Web page:** Settings > Pages > Source: GitHub Actions.
 
+4. **Reliable 5-minute checks (cron-job.org):** GitHub's own schedule can lag by an hour or more, so a free
+   cron-job.org job starts the check every 5 minutes through GitHub's API, using a GitHub token that can only
+   run this repository's workflows. Steps are in the project thread; the request it sends is:
+   `POST https://api.github.com/repos/TheRod-Coder/stormwatch/actions/workflows/check.yml/dispatches`
+   with headers `Accept: application/vnd.github+json`, `Authorization: Bearer <token>`,
+   `X-GitHub-Api-Version: 2022-11-28` and body `{"ref":"main"}`.
+
+To test alerts: Actions > Storm check > Run workflow, tick "Only send a test alert (WhatsApp and phone)".
+
 ### Install as a phone app
 
 The web page is an installable app. Open it on the phone, then:
@@ -44,7 +53,7 @@ The web page is an installable app. Open it on the phone, then:
    **Enable storm alerts**, then **Allow**.
 3. The app shows a phone code. Copy it into a secret named `PUSH_SUBSCRIPTIONS`
    (for several phones, one code per line).
-4. Test it: Actions > Storm check > Run workflow > tick "Send a test alert".
+4. Test it: Actions > Storm check > Run workflow > tick "Only send a test alert (WhatsApp and phone)".
 
 Phone alerts can't ring through silent mode or Focus. If a phone stops getting them, the page's error list says
 so: tap Enable storm alerts again and update the secret.

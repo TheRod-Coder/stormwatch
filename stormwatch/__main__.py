@@ -48,6 +48,20 @@ def build_status(cfg, season, forecast, lightning, result, errors, now):
     }
 
 
+def send_test_alert():
+    errors = []
+    wa = safe("whatsapp", lambda: send_whatsapp(
+        "*Stormwatch test*\nWhatsApp alerts are working. You'll get a message when a storm is on its way."), errors)
+    phones = safe("push", lambda: send_push(
+        "Stormwatch test", "Phone alerts are working. You'll get one when a storm is on its way."), errors)
+    print("WhatsApp test sent." if wa else "WhatsApp test NOT sent: add CALLMEBOT_PHONE and CALLMEBOT_APIKEY secrets.")
+    print(f"Phone test sent to {phones} phone(s)." if phones else
+          "Phone test NOT sent: add PUSH_SECRET and PUSH_SUBSCRIPTIONS secrets.")
+    for e in errors:
+        print("! " + e, file=sys.stderr)
+    return 0 if (wa or phones) and not errors else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Storm outlook for one location.")
     ap.add_argument("--lat", type=float, default=os.environ.get("STORMWATCH_LAT") or None)
@@ -55,9 +69,11 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, help="write the public outlook JSON here")
     ap.add_argument("--state", type=Path, help="alert memory between runs (read and written)")
     ap.add_argument("--notify", action="store_true", help="send WhatsApp and phone alerts when the level changes")
-    ap.add_argument("--test-alert", action="store_true", help="send a test alert to every channel now")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--test-alert", action="store_true", help="send one test alert (WhatsApp and phone) and stop")
     args = ap.parse_args(argv)
+    if args.test_alert:
+        return send_test_alert()
     cfg = Config()
     if args.lat is not None:
         cfg.lat = float(args.lat)
@@ -71,11 +87,6 @@ def main(argv=None):
     result = assess(season, forecast, lightning, cfg)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
-
-    if args.test_alert:
-        lines = ["This is a test. Real alerts look like this.", f"Current level: {result['level']}."]
-        safe("whatsapp", lambda: send_whatsapp(message("Stormwatch test alert", {"lines": lines})), errors)
-        safe("push", lambda: send_push("Stormwatch test alert", "\n".join(lines)), errors)
 
     if args.state:
         state = json.loads(args.state.read_text()) if args.state.exists() else {}
