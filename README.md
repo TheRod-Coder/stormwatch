@@ -37,13 +37,26 @@ Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (storm likely w
    with headers `Accept: application/vnd.github+json`, `Authorization: Bearer <token>`,
    `X-GitHub-Api-Version: 2022-11-28` and body `{"ref":"main"}`.
 
-To test WhatsApp: Actions > Storm check > Run workflow, tick "Only send a WhatsApp test message".
+To test alerts: Actions > Storm check > Run workflow, tick "Only send a test alert (WhatsApp and phone)".
 
 ### Install as a phone app
 
 The web page is an installable app. Open it on the phone, then:
 - **Android (Chrome):** menu > "Add to Home screen" or "Install app".
-- **iPhone (Safari):** Share > "Add to Home Screen".
+- **iPhone (Safari):** Share > "Add to Home Screen". Needs iOS 16.4 or later for alerts.
+
+### Phone alerts (free, iPhone and Android)
+
+1. In Settings > Secrets and variables > Actions, add `PUSH_SECRET`: any long random text (40+ characters).
+   It is never shown anywhere. Changing it later means enabling alerts on the phone again.
+2. Wait for the next storm check (up to 5 minutes), then open Stormwatch **from the Home Screen** and tap
+   **Enable storm alerts**, then **Allow**.
+3. The app shows a phone code. Copy it into a secret named `PUSH_SUBSCRIPTIONS`
+   (for several phones, one code per line).
+4. Test it: Actions > Storm check > Run workflow > tick "Only send a test alert (WhatsApp and phone)".
+
+Phone alerts can't ring through silent mode or Focus. If a phone stops getting them, the page's error list says
+so: tap Enable storm alerts again and update the secret.
 
 Alert rules: a message when the level rises; an "all clear" when it drops back to clear after a warning;
 the level must stay lower for an hour before it counts as dropped, so a flickering storm doesn't spam you.

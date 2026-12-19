@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
-const CACHE = "stormwatch-v1";
+const CACHE = "stormwatch-v2";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
 
@@ -18,4 +18,18 @@ self.addEventListener("fetch", e => {
     caches.open(CACHE).then(c => c.put(e.request, copy));
     return r;
   }).catch(() => caches.match(e.request)));
+});
+
+// Storm alerts. iPhone stops delivering if a push arrives without a notification, so always show one.
+self.addEventListener("push", e => {
+  let msg = { title: "Stormwatch", body: "Storm outlook changed. Tap to open." };
+  try { msg = { ...msg, ...e.data.json() }; } catch {}
+  e.waitUntil(self.registration.showNotification(msg.title, {
+    body: msg.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "stormwatch", renotify: true,
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(list =>
+    list.length ? list[0].focus() : clients.openWindow("./")));
 });
