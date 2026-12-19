@@ -115,6 +115,12 @@ def rule_fires(w, rule):
         return w["cape"] is not None and w["cape"] >= rule["cape"] and rain
     if kind == "li_rain":
         return w["lifted_index"] is not None and w["lifted_index"] <= rule["li"] and rain
+    if kind == "combo":
+        # Whatever the model provides: its own thunder forecast, or storm energy, or instability, with rain.
+        code = w["weather_code"] is not None and w["weather_code"] >= 95
+        cape = w["cape"] is not None and w["cape"] >= rule["cape"] and rain
+        li = w["lifted_index"] is not None and w["lifted_index"] <= rule["li"] and rain
+        return code or cape or li
     raise ValueError(kind)
 
 
@@ -124,6 +130,8 @@ def candidate_rules():
         yield {"kind": "cape_rain", "cape": cape, "rain": rain}
     for li, rain in itertools.product([0, -1, -2, -3, -4, -6], [0.1, 0.5, 1, 2, 5]):
         yield {"kind": "li_rain", "li": li, "rain": rain}
+    for cape, li, rain in itertools.product([250, 500, 1000], [0, -2], [0.5, 1, 2, 5]):
+        yield {"kind": "combo", "cape": cape, "li": li, "rain": rain}
 
 
 def score(predicted, storms, windows, slack=1):
@@ -157,6 +165,9 @@ def describe(rule):
         return "model forecasts a thunderstorm"
     if rule["kind"] == "cape_rain":
         return f"CAPE >= {rule['cape']} J/kg and rain >= {rule['rain']} mm in 3 h"
+    if rule["kind"] == "combo":
+        return (f"thunder forecast, or CAPE >= {rule['cape']} or lifted index <= {rule['li']}, "
+                f"with rain >= {rule['rain']} mm in 3 h")
     return f"lifted index <= {rule['li']} and rain >= {rule['rain']} mm in 3 h"
 
 

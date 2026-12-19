@@ -163,3 +163,11 @@ def test_comparison_log_keeps_recent_rows(tmp_path):
     append_log(p, status, datetime(2026, 12, 19, 21, tzinfo=timezone.utc))
     rows = p.read_text().splitlines()
     assert len(rows) == 1 and '"eta_h": 3.2' in rows[0] and "2026-12-19 22:00" in rows[0]
+
+
+def test_combo_rule_uses_whatever_a_model_has():
+    from stormwatch.replay import rule_fires
+    rule = {"kind": "combo", "cape": 500, "li": 0, "rain": 1}
+    assert rule_fires({"cape": None, "lifted_index": None, "precipitation": 0, "weather_code": 95}, rule)
+    assert rule_fires({"cape": 600, "lifted_index": None, "precipitation": 1.2, "weather_code": None}, rule)
+    assert not rule_fires({"cape": 600, "lifted_index": None, "precipitation": 0.2, "weather_code": 3}, rule)
