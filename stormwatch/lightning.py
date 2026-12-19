@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import requests
 
-from .geo import bearing_deg, distance_km
+from .geo import bearing_deg, compass, distance_km
 
 BUCKET = "https://noaa-goes19.s3.amazonaws.com"
 S3_NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
@@ -56,8 +56,9 @@ def read_flashes(content):
     return lat[good], lon[good]
 
 
-def fetch_window(start, end, cfg, session):
-    """All good-quality flashes within the watch radius between start and end (UTC)."""
+def fetch_window(start, end, cfg, session, with_times=False):
+    """All good-quality flashes within the watch radius between start and end (UTC).
+    with_times: also return each flash's time (its file's start, 20 s resolution)."""
     hours = {start.replace(minute=0, second=0, microsecond=0)}
     hours.add(end.replace(minute=0, second=0, microsecond=0))
     keys = [k for h in sorted(hours) for k in list_keys(h, session)]
@@ -66,11 +67,14 @@ def fetch_window(start, end, cfg, session):
         blobs = list(pool.map(lambda k: download(k, session), keys))
     parts = [read_flashes(b) for b in blobs]
     if not parts:
-        return np.empty(0), np.empty(0), 0
+        return (np.empty(0), np.empty(0), 0) + ((np.empty(0),) if with_times else ())
     lat = np.concatenate([p[0] for p in parts])
     lon = np.concatenate([p[1] for p in parts])
     near = near_mask(lat, lon, cfg)
-    return lat[near], lon[near], len(keys)
+    if not with_times:
+        return lat[near], lon[near], len(keys)
+    stamps = np.concatenate([np.full(len(p[0]), file_start(k).timestamp()) for p, k in zip(parts, keys)])
+    return lat[near], lon[near], len(keys), stamps[near]
 
 
 def near_mask(lat, lon, cfg):
@@ -139,9 +143,28 @@ def fetch_lightning(cfg, now=None, session=None):
     s = session or requests.Session()
     # Files appear on AWS about 30 seconds after they end.
     now = now or datetime.now(timezone.utc) - timedelta(seconds=40)
-    r_lat, r_lon, r_files = fetch_window(now - timedelta(minutes=cfg.recent_minutes), now, cfg, s)
+    # One read of the last strike_minutes: the newest recent_minutes make the storms, all of it the strike map.
+    a_lat, a_lon, r_files, a_t = fetch_window(now - timedelta(minutes=cfg.strike_minutes), now, cfg, s,
+                                              with_times=True)
+    age = (now.timestamp() - a_t) / 60
+    recent = age <= cfg.recent_minutes
+    r_lat, r_lon = a_lat[recent], a_lon[recent]
     e0, e1 = cfg.earlier_minutes
     e_lat, e_lon, e_files = fetch_window(now - timedelta(minutes=e1), now - timedelta(minutes=e0), cfg, s)
     minutes_apart = (e0 + e1) / 2 - cfg.recent_minutes / 2
     storms = track(clusters(r_lat, r_lon, cfg), clusters(e_lat, e_lon, cfg), minutes_apart, cfg)
-    return {"as_of": now, "files": r_files + e_files, "recent_flashes": int(len(r_lat)), "storms": storms}
+    return {"as_of": now, "files": r_files + e_files, "recent_flashes": int(len(r_lat)), "storms": storms,
+            **strike_summary(a_lat, a_lon, age, cfg)}
+
+
+def strike_summary(lat, lon, age, cfg):
+    """Strikes for the map (about 1 km precision, newest kept when there are many) and the closest one."""
+    if len(lat) == 0:
+        return {"strikes": [], "nearest_strike": None, "strike_count": 0}
+    order = np.argsort(age)[:cfg.max_strikes]
+    strikes = [[round(float(lat[i]), 2), round(float(lon[i]), 2), round(float(age[i]), 1)] for i in order]
+    d = [distance_km(cfg.lat, cfg.lon, float(a), float(b)) for a, b in zip(lat, lon)]
+    i = int(np.argmin(d))
+    return {"strikes": strikes, "strike_count": int(len(lat)),
+            "nearest_strike": {"km": round(d[i]), "direction": compass(bearing_deg(cfg.lat, cfg.lon, lat[i], lon[i])),
+                               "minutes_ago": round(float(age[i]))}}

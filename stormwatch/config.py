@@ -64,6 +64,8 @@ class Config:
     # Layer 3: satellite lightning (GOES-19 GLM).
     watch_radius_km: float = 400.0
     recent_minutes: int = 10
+    strike_minutes: int = 30            # strikes shown on the map
+    max_strikes: int = 4000
     earlier_minutes: tuple = (40, 50)   # minutes ago, used to measure storm motion
     max_storm_speed_kmh: float = 110.0
     overhead_km: float = 30.0
