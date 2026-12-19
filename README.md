@@ -30,6 +30,12 @@ Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (storm likely w
      The public page only shows it rounded to about 10 km.
 3. **Web page:** Settings > Pages > Source: GitHub Actions.
 
+### Install as a phone app
+
+The web page is an installable app. Open it on the phone, then:
+- **Android (Chrome):** menu > "Add to Home screen" or "Install app".
+- **iPhone (Safari):** Share > "Add to Home Screen".
+
 Alert rules: a message when the level rises; an "all clear" when it drops back to clear after a warning;
 the level must stay lower for an hour before it counts as dropped, so a flickering storm doesn't spam you.
 
