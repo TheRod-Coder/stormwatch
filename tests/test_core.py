@@ -83,3 +83,37 @@ def test_alert_rises_and_steps_down_after_an_hour():
     title, st = decide("clear", t + timedelta(minutes=85), st)
     assert title.startswith("All clear")
     assert st["alerted_level"] == "clear"
+
+
+def test_push_keys_and_subscriptions():
+    from stormwatch.push import parse_subscriptions, private_key, public_key
+    k = public_key("some long random text")
+    assert k == public_key("some long random text") and len(k) == 87 and k != public_key("other")
+    assert private_key("x").private_numbers().private_value > 0
+    one = '{"endpoint": "https://web.push.apple.com/a", "keys": {"p256dh": "x", "auth": "y"}}'
+    assert len(parse_subscriptions(one)) == 1
+    assert len(parse_subscriptions(one + "\n" + one)) == 2
+    assert len(parse_subscriptions("[" + one + "," + one + "]")) == 2
+    assert parse_subscriptions("  ") == []
+
+
+def test_send_push_reports_expired_phone(monkeypatch):
+    import pytest
+    from stormwatch.push import send_push
+    monkeypatch.setenv("PUSH_SECRET", "s")
+    monkeypatch.setenv("PUSH_SUBSCRIPTIONS", '{"endpoint": "e"}\n{"endpoint": "f"}')
+    seen = []
+
+    class Gone(Exception):
+        response = type("R", (), {"status_code": 410})()
+
+    def send(sub, payload):
+        seen.append(sub["endpoint"])
+        if sub["endpoint"] == "f":
+            raise Gone()
+
+    with pytest.raises(RuntimeError, match="phone 2 is no longer subscribed"):
+        send_push("t", "b", send=send)
+    assert seen == ["e", "f"]
+    monkeypatch.delenv("PUSH_SUBSCRIPTIONS")
+    assert send_push("t", "b") == 0

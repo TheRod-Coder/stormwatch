@@ -12,6 +12,7 @@ from .config import Config
 from .forecast import fetch_forecast
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
+from .push import push_public_key, send_push
 from .season import fetch_season
 
 
@@ -30,6 +31,7 @@ def build_status(cfg, season, forecast, lightning, result, errors, now):
         "level": result["level"],
         "lines": result["lines"],
         "errors": errors,
+        "push_public_key": push_public_key(),
         "area": {"lat": round(cfg.lat, 1), "lon": round(cfg.lon, 1), "radius_km": cfg.watch_radius_km},
         "season": season,
         "threshold": threshold_for(season, cfg),
@@ -52,7 +54,8 @@ def main(argv=None):
     ap.add_argument("--lon", type=float, default=os.environ.get("STORMWATCH_LON") or None)
     ap.add_argument("--out", type=Path, help="write the public outlook JSON here")
     ap.add_argument("--state", type=Path, help="alert memory between runs (read and written)")
-    ap.add_argument("--notify", action="store_true", help="send WhatsApp alerts when the level changes")
+    ap.add_argument("--notify", action="store_true", help="send WhatsApp and phone alerts when the level changes")
+    ap.add_argument("--test-alert", action="store_true", help="send a test alert to every channel now")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     cfg = Config()
@@ -69,21 +72,29 @@ def main(argv=None):
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
 
-    if args.out:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(status, default=str, indent=1))
+    if args.test_alert:
+        lines = ["This is a test. Real alerts look like this.", f"Current level: {result['level']}."]
+        safe("whatsapp", lambda: send_whatsapp(message("Stormwatch test alert", {"lines": lines})), errors)
+        safe("push", lambda: send_push("Stormwatch test alert", "\n".join(lines)), errors)
 
     if args.state:
         state = json.loads(args.state.read_text()) if args.state.exists() else {}
         title, state = decide(result["level"], now, state)
         if title:
             text = message(title, result)
-            sent = safe("whatsapp", lambda: send_whatsapp(text), errors) if args.notify else False
+            sent = False
+            if args.notify:
+                sent = bool(safe("whatsapp", lambda: send_whatsapp(text), errors))
+                sent = bool(safe("push", lambda: send_push(title, "\n".join(result["lines"])), errors)) or sent
             if not args.notify:
                 print("[alert, --notify is off]\n" + text)
             state["last_alert"] = {"at": now.isoformat(), "title": title, "sent": bool(sent)}
         args.state.parent.mkdir(parents=True, exist_ok=True)
         args.state.write_text(json.dumps(state, indent=1))
+
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(status, default=str, indent=1))
 
     if args.json:
         print(json.dumps(status, default=str, indent=2))

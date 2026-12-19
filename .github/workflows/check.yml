@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"   # GitHub may run this a few minutes late
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send a test alert to WhatsApp and the phone app"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,15 +35,20 @@ jobs:
         run: |
           git fetch --depth=1 origin data 2>/dev/null && git show origin/data:state.json > state.json || echo '{}' > state.json
 
-      - name: Check the weather and send WhatsApp alerts
+      - name: Check the weather and send alerts
         env:
           STORMWATCH_LAT: ${{ secrets.STORMWATCH_LAT }}
           STORMWATCH_LON: ${{ secrets.STORMWATCH_LON }}
           CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
+          PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
+          TEST_ALERT: ${{ inputs.test_alert }}
         run: |
           mkdir -p out
-          python -m stormwatch --out out/status.json --state state.json --notify
+          args="--notify"
+          if [ "$TEST_ALERT" = "true" ]; then args="$args --test-alert"; fi
+          python -m stormwatch --out out/status.json --state state.json $args
           cp state.json out/state.json
 
       - name: Publish the outlook for the web page

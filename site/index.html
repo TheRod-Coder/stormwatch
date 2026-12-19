@@ -40,6 +40,15 @@
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   svg text { fill: var(--muted); font-size: 11px; }
   .err { color: var(--warning); font-size: 14px; margin-top: 12px; }
+  #alerts { margin: 0 0 16px; }
+  #alerts ol { margin: 8px 0 0; padding-left: 22px; }
+  #alerts li { margin: 4px 0; }
+  #alerts a { color: var(--bar); }
+  button { font: inherit; font-weight: 600; color: #fff; background: #238636; border: 0; border-radius: 8px;
+           padding: 10px 16px; margin-top: 10px; cursor: pointer; }
+  button.secondary { background: var(--line); }
+  textarea { width: 100%; height: 90px; margin-top: 10px; background: #0b0f13; color: var(--text);
+             border: 1px solid var(--line); border-radius: 8px; font: 12px ui-monospace, monospace; }
   footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
   footer a { color: var(--muted); }
 </style>
@@ -55,6 +64,11 @@
     <div class="level" id="level">…</div>
     <div class="what" id="what"></div>
   </div>
+
+  <section id="alerts" hidden>
+    <h2>Storm alerts on this phone</h2>
+    <div id="alerts-body"></div>
+  </section>
 
   <div class="grid">
     <section>
@@ -116,6 +130,7 @@ function eta(h) {
 }
 
 function render(s) {
+  if (s.push_public_key && s.push_public_key !== pushKey) { pushKey = s.push_public_key; showAlerts(); }
   const lv = LEVELS[s.level] || LEVELS.clear;
   $("banner").style.setProperty("--level", lv.color);
   $("level").textContent = lv.name;
@@ -220,7 +235,96 @@ async function load() {
 load();
 setInterval(load, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => showAlerts());
+
+// ---- Phone alerts (Web Push). iPhone only allows them in the app opened from the Home Screen.
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let pushKey = null;
+
+function alertsHTML(html) {
+  $("alerts").hidden = false;
+  $("alerts-body").innerHTML = html;
+}
+
+function b64urlToBytes(s) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+}
+
+async function showAlerts() {
+  if (isIOS && !isStandalone) {
+    alertsHTML(`<div>To get storm alerts on this iPhone, install Stormwatch first:</div><ol>
+      <li>Open this page in <b>Safari</b> (in Chrome, use its Share button the same way).</li>
+      <li>Tap the <b>Share</b> button (the square with an arrow), then <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Stormwatch</b> from your Home Screen and come back to this box.</li></ol>
+      <div class="muted">iPhone needs iOS 16.4 or later for alerts.</div>`);
+    return;
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    if (isIOS) alertsHTML(`<div>This iPhone can't receive web alerts. Update to iOS 16.4 or later
+      (Settings → General → Software Update), then open Stormwatch from the Home Screen again.</div>`);
+    return;
+  }
+  if (!pushKey) {
+    alertsHTML(`<div class="muted">Phone alerts aren't switched on for Stormwatch yet
+      (the PUSH_SECRET setting is missing on GitHub).</div>`);
+    return;
+  }
+  if (Notification.permission === "denied") {
+    alertsHTML(`<div>Notifications are blocked for Stormwatch. Turn them on in
+      Settings → Notifications → Stormwatch, then reopen the app.</div>`);
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub || localStorage.getItem("pushKey") !== pushKey) {
+    alertsHTML(`<div>Get a notification on this phone when a storm is coming.</div>
+      <button id="enable">Enable storm alerts</button>`);
+    $("enable").addEventListener("click", enableAlerts);
+    return;
+  }
+  const code = JSON.stringify(sub.toJSON());
+  const saved = localStorage.getItem("pushSaved") === code;
+  alertsHTML(saved
+    ? `<div>✅ Storm alerts are on for this phone.</div>
+       <button class="secondary" id="show">Show the phone code again</button>`
+    : `<div><b>One last step:</b> copy this phone code and save it on GitHub.</div>
+       <textarea id="code" readonly></textarea>
+       <button id="copy">Copy phone code</button>
+       <ol><li>Open <a href="https://github.com/TheRod-Coder/stormwatch/settings/secrets/actions" target="_blank">
+         the repository's secrets</a> and tap <b>New repository secret</b>
+         (or edit it if it already exists).</li>
+       <li>Name: <b>PUSH_SUBSCRIPTIONS</b>. Secret: paste the code. Save.</li>
+       <li>Come back here and tap <b>Done</b>.</li></ol>
+       <button class="secondary" id="done">Done</button>`);
+  if (saved) {
+    $("show").addEventListener("click", () => { localStorage.removeItem("pushSaved"); showAlerts(); });
+    return;
+  }
+  $("code").value = code;
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(code); $("copy").textContent = "Copied"; }
+    catch { $("code").select(); }
+  });
+  $("done").addEventListener("click", () => { localStorage.setItem("pushSaved", code); showAlerts(); });
+}
+
+async function enableAlerts() {
+  try {
+    if (await Notification.requestPermission() !== "granted") return showAlerts();
+    const reg = await navigator.serviceWorker.ready;
+    const old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe();
+    await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(pushKey) });
+    localStorage.setItem("pushKey", pushKey);
+    showAlerts();
+  } catch (e) {
+    alertsHTML(`<div class="err" id="push-err"></div>`);
+    $("push-err").textContent = "Could not turn on alerts: " + e.message;
+  }
+}
 </script>
 </body>
 </html>
