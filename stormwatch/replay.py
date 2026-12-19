@@ -180,6 +180,19 @@ def report(all_results, storms, windows, start, end):
     return "\n".join(lines)
 
 
+def model_report(per_model):
+    lines = ["## Each model alone (best signal for that model)", "",
+             "| Lead | Model | Windows with data | Best signal | Hit rate | False alarms | CSI |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
+    for lead, models in per_model.items():
+        for m, d in models.items():
+            best = max(d["results"], key=lambda r: r["csi"])
+            cov = ", ".join(f"{k} {v}" for k, v in d["coverage"].items())
+            lines.append(f"| {lead} | {m} | {d['windows']} ({cov}) | {describe(best['rule'])} | "
+                         f"{best['pod']:.0%} | {best['far']:.0%} | {best['csi']:.2f} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2023-01-01")
@@ -191,7 +204,7 @@ def main(argv=None):
     s.headers["User-Agent"] = "stormwatch-replay"
 
     storms, windows = fetch_truth(start, end, s)
-    all_results = {}
+    all_results, per_model = {}, {"short": {}, "day1": {}}
     for lead in ("short", "day1"):
         model_windows = {}
         for m in MODELS:
@@ -202,9 +215,14 @@ def main(argv=None):
                 print(f"{lead} {m}: failed ({e})")
         all_results[lead] = [r for k in (1, 2, 3) if k <= len(model_windows)
                              for r in evaluate(model_windows, storms, windows, k)]
+        for m, mw in model_windows.items():
+            coverage = {v: sum(1 for w in mw.values() if w[v] is not None) for v in ("cape", "lifted_index", "weather_code")}
+            per_model[lead][m] = {"windows": len(mw), "coverage": coverage,
+                                  "results": evaluate({m: mw}, storms, windows, 1)}
 
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "replay.md").write_text(report(all_results, storms, windows, start, end))
+    (args.out / "replay.md").write_text(report(all_results, storms, windows, start, end)
+                                        + model_report(per_model))
     (args.out / "replay.json").write_text(json.dumps(all_results, indent=1))
     print((args.out / "replay.md").read_text())
 
