@@ -10,6 +10,16 @@ It combines three free, live layers:
    (lifted index) with rain. Thresholds come from the replay test (`results/replay.md`): replaying 2023 to 2026
    against thunder reports at Carrasco airport. Under 12 h ahead, one model signalling warned 67% of storms with
    40% false alarms. A day ahead it's 42% and 44%, so that only raises a watch.
+2c. **Upstream airports** (Iowa State METAR archive): thunder at 17 airports in Uruguay, Argentina and southern
+   Brazil, pressure falls at Carrasco, strong gusts. In the 2023-2026 replay, 90% of Carrasco storms had thunder at one
+   of them 1 to 12 h earlier (median 8 h), but most airports' storms don't reach Montevideo. The Buenos Aires
+   airports (Ezeiza, Aeroparque, San Fernando) and Colonia are best: about half of their storms reached
+   Montevideo within 12 h, so they raise a watch.
+2d. **Satellite cloud tops** (GOES-19 band 13, experimental): cloud tops at -30 C or colder that cooled 8 K or more in
+   30 min within 150 km, a sign of storms building before their first lightning.
+2e. **SMN Argentina warnings** (public CAP feed, CC BY 4.0): storm-related warnings within 300 km. The feed is
+   undocumented and may change.
+2f. **Radar** on the map from RainViewer (free for personal use, credited).
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 
@@ -79,12 +89,6 @@ python -m pytest -q tests
 
 `python -m stormwatch.replay --start 2023-01-01 --out results` (or run the "Storm replay" workflow).
 It needs Open-Meteo's archive APIs and Iowa State's METAR archive.
-
-## Second opinion: tutiempo.net (comparison only)
-
-With a `TUTIEMPO_KEY` secret (free, register at api.tutiempo.net), its storm icons are shown on the page and logged
-in `log.jsonl` on the `data` branch next to our level, but never change alerts. After a few weeks the log shows
-whether it caught storms we missed.
 
 ## Known limits and guesses
 

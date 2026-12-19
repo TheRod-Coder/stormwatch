@@ -58,7 +58,7 @@ def fetch_forecast(cfg, session=None):
         try:
             t, m = fetch_members(cfg, model, session)
         except (requests.RequestException, KeyError, ValueError) as e:
-            failed.append(f"{model}: {e}")
+            failed.append(f"{model}: {type(e).__name__}")
             continue
         if not m:
             failed.append(f"{model}: no runs returned")

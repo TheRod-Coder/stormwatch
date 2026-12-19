@@ -48,3 +48,24 @@ Hit rate = share of thunder windows warned (within 3 h). False alarms = share of
 | day1 | ecmwf_ifs025 | 8385 (cape 0, lifted_index 0, weather_code 0) | model forecasts a thunderstorm | 0% | 0% | 0.00 |
 | day1 | gfs_seamless | 8508 (cape 8508, lifted_index 8508, weather_code 5930) | lifted index <= 0 and rain >= 0.1 mm in 3 h | 41% | 54% | 0.27 |
 | day1 | icon_seamless | 8508 (cape 0, lifted_index 0, weather_code 8508) | model forecasts a thunderstorm | 30% | 40% | 0.26 |
+
+## Upstream airports: thunder 1 to 12 h before Carrasco
+
+Of 164 storms at Carrasco, 90% had thunder at one of these airports 1 to 12 h earlier (median head start 8.0 h).
+
+| Airport | Thunder episodes | Carrasco storms it preceded | Its episodes followed by Carrasco thunder |
+| --- | --- | --- | --- |
+| Aeroparque (SABE) | 156 | 48% | 50% |
+| Ezeiza (SAEZ) | 150 | 44% | 51% |
+| San Fernando (SADF) | 148 | 42% | 49% |
+| Rosario (SAAR) | 220 | 37% | 27% |
+| Mar del Plata (SAZM) | 156 | 33% | 31% |
+| Colonia (SUCA) | 118 | 31% | 44% |
+| Laguna del Sauce (SULS) | 174 | 20% | 26% |
+| Durazno (SUDU) | 130 | 18% | 26% |
+| Santa Fe (SAAV) | 122 | 17% | 21% |
+| Salto (SUSO) | 164 | 17% | 17% |
+| Paraná (SAAP) | 111 | 13% | 21% |
+| Gualeguaychú (SAAG) | 53 | 11% | 36% |
+| Concordia (SAAC) | 93 | 9% | 17% |
+| Pelotas (SBPK) | 174 | 8% | 7% |

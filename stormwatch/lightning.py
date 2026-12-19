@@ -22,8 +22,8 @@ def file_start(key):
     return datetime(y, 1, 1, h, mi, s, tzinfo=timezone.utc) + timedelta(days=doy - 1)
 
 
-def list_keys(hour, session):
-    prefix = f"GLM-L2-LCFA/{hour:%Y}/{hour.timetuple().tm_yday:03d}/{hour:%H}/"
+def list_keys(hour, session, product="GLM-L2-LCFA"):
+    prefix = f"{product}/{hour:%Y}/{hour.timetuple().tm_yday:03d}/{hour:%H}/"
     keys, token = [], None
     while True:
         params = {"list-type": "2", "prefix": prefix}

@@ -56,7 +56,6 @@ jobs:
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
           PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
-          TUTIEMPO_KEY: ${{ secrets.TUTIEMPO_KEY }}
         run: |
           mkdir -p out
           python -m stormwatch --out out/status.json --state state.json --log out/log.jsonl --notify

@@ -119,21 +119,6 @@ def test_send_push_reports_expired_phone(monkeypatch):
     assert send_push("t", "b") == 0
 
 
-def test_tutiempo_parse_and_assess():
-    from stormwatch.tutiempo import parse
-    data = {"locality": {"name": "Montevideo"},
-            "day1": {"date": "2026-12-19", "text": "Thunderstorm"},
-            "day2": {"date": "2026-12-20", "text": "Sunny"},
-            "hour_hour": {"hour1": {"date": "2026-12-19", "hour_data": "21:00", "text": "Clear"},
-                          "hour2": {"date": "2026-12-19", "hour_data": "22:00", "text": "Thunderstorms and rain"}}}
-    t = parse(data)
-    assert [h["hour"] for h in t["storm_hours"]] == ["22:00"]
-    assert [d["date"] for d in t["storm_days"]] == ["2026-12-19"]
-    r = assess(None, None, {"storms": []}, CFG, tutiempo=t)
-    assert r["level"] == "clear"          # shadow source: logged, never raises the level
-    assert any("Tutiempo" in line for line in r["lines"])
-
-
 def test_replay_scoring():
     from datetime import timezone
     from stormwatch.replay import parse_metar_csv, rule_fires, score, windows_from_hourly
@@ -158,11 +143,12 @@ def test_comparison_log_keeps_recent_rows(tmp_path):
     from stormwatch.__main__ import append_log
     p = tmp_path / "log.jsonl"
     p.write_text('{"t": "2026-01-01T00:00+00:00", "level": "clear"}\n')
-    status = {"level": "warning", "forecast": None, "tutiempo": {"storm_hours": [{"date": "2026-12-19", "hour": "22:00"}]},
+    status = {"level": "warning", "forecast": None, "smn": {"alerts": [{"area": "x"}]},
+              "upstream": {"stations": [{"station": "SAEZ", "thunder_minutes_ago": 10}]},
               "lightning": {"storms": [{"nearest_km": 150.0, "eta_hours": 3.2}]}}
     append_log(p, status, datetime(2026, 12, 19, 21, tzinfo=timezone.utc))
     rows = p.read_text().splitlines()
-    assert len(rows) == 1 and '"eta_h": 3.2' in rows[0] and "2026-12-19 22:00" in rows[0]
+    assert len(rows) == 1 and '"eta_h": 3.2' in rows[0] and '"SAEZ"' in rows[0] and '"smn_alerts": 1' in rows[0]
 
 
 def test_combo_rule_uses_whatever_a_model_has():
@@ -186,3 +172,94 @@ def test_ingredients_signals_and_assess():
     ing = {"windows": [{"start": w(15), "models": ["gfs_seamless"]}]}
     r = assess(None, None, {"storms": []}, CFG, ingredients=ing)
     assert r["level"] in ("watch", "warning") and any("GFS" in line for line in r["lines"])
+
+
+UPSTREAM_CSV = """station,valid,lon,lat,wxcodes,alti,gust
+SAEZ,2026-12-19 19:00,-58.53,-34.82,M,29.90,M
+SAEZ,2026-12-19 21:00,-58.53,-34.82,-TSRA,29.84,40.00
+SAEZ,2026-12-19 22:00,-58.53,-34.82,TSRA,29.80,M
+SUMU,2026-12-19 19:00,-56.03,-34.84,M,29.95,M
+SUMU,2026-12-19 22:00,-56.03,-34.84,M,29.85,M
+"""
+
+
+def test_upstream_summary():
+    from datetime import timezone
+    from stormwatch.upstream import parse_rows, summarise
+    now = datetime(2026, 12, 19, 22, 20, tzinfo=timezone.utc)
+    st = {s["station"]: s for s in summarise(parse_rows(UPSTREAM_CSV), CFG, now)}
+    assert st["SAEZ"]["thunder_minutes_ago"] == 20 and st["SAEZ"]["direction"] == "west"
+    assert st["SAEZ"]["max_gust_kt"] == 40
+    assert st["SUMU"]["pressure_3h"] == round((29.85 - 29.95) * 33.8639, 1)
+    assert st["SUMU"]["pressure_1h"] is None      # no report 1 h earlier
+
+
+def test_replay_onsets():
+    from stormwatch.replay import onsets
+    t = lambda h: datetime(2026, 1, 1) + timedelta(hours=h)
+    assert onsets({t(0), t(1), t(2), t(10), t(11)}) == [t(0), t(10)]
+
+
+def test_assess_upstream():
+    up = {"stations": [
+        {"station": "SAEZ", "name": "Ezeiza", "distance_km": 230, "direction": "west", "thunder_minutes_ago": 20,
+         "pressure_1h": -0.3, "pressure_3h": -1.0, "max_gust_kt": 40},
+        {"station": "SUMU", "name": "Carrasco", "distance_km": 15, "direction": "northeast", "thunder_minutes_ago": None,
+         "pressure_1h": -2.4, "pressure_3h": -3.4, "max_gust_kt": None}]}
+    r = assess(None, None, {"storms": []}, CFG, upstream=up)
+    assert r["level"] == "watch"
+    text = " ".join(r["lines"])
+    assert "Ezeiza (230 km west)" in text and "51%" in text and "falling fast" in text and "74 km/h" in text
+    up["stations"][0]["station"] = "SBPK"                      # Pelotas: rarely reaches Montevideo
+    up["stations"][1]["pressure_1h"] = up["stations"][1]["pressure_3h"] = 0
+    r = assess(None, None, {"storms": []}, CFG, upstream=up)
+    assert r["level"] == "clear" and "rarely" in " ".join(r["lines"])
+
+
+def test_satellite_geometry_and_growth():
+    import numpy as np
+    from stormwatch.satellite import growing_storms, scan_to_latlon
+    proj = {"semi_major_axis": 6378137.0, "semi_minor_axis": 6356752.31414,
+            "perspective_point_height": 35786023.0, "longitude_of_projection_origin": -75.2}
+    lat, lon = scan_to_latlon(np.array([[0.0]]), np.array([[0.0]]), proj)
+    assert abs(lat[0, 0]) < 1e-6 and abs(lon[0, 0] + 75.2) < 1e-6
+    off = scan_to_latlon(np.array([[0.2]]), np.array([[0.2]]), proj)[0]
+    assert np.isnan(off[0, 0])                                   # off the Earth's disk
+    la, lo = np.meshgrid(np.linspace(-35.5, -34.5, 20), np.linspace(-57.0, -56.0, 20), indexing="ij")
+    before = np.full(la.shape, 265.0)                            # cumulus 30 min ago
+    now = before.copy()
+    now[:6, :6] = 230.0                                          # a corner grew tall and cold
+    found = growing_storms(now, before, la, lo, CFG)
+    assert len(found) == 1 and found[0]["coldest_c"] == -43
+    clear = np.full(la.shape, 290.0)                             # anvil over clear sky: ignored
+    assert growing_storms(now, clear, la, lo, CFG) == []
+
+
+CAP_DOC = """<?xml version="1.0"?><alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><info>
+<event>Tormentas</event><severity>Moderate</severity><expires>2026-12-20T06:00:00-03:00</expires>
+<area><areaDesc>Gualeguaychú</areaDesc><polygon>-33.0,-58.6 -33.2,-58.4 -33.1,-58.2 -33.0,-58.6</polygon></area>
+<area><areaDesc>Bariloche</areaDesc><polygon>-41.1,-71.3 -41.2,-71.2 -41.1,-71.1 -41.1,-71.3</polygon></area>
+</info><info><event>Calor extremo</event><severity>Severe</severity>
+<area><areaDesc>Buenos Aires</areaDesc><polygon>-34.6,-58.4 -34.7,-58.3 -34.6,-58.2 -34.6,-58.4</polygon></area></info></alert>"""
+
+
+def test_smn_cap_parsing():
+    from stormwatch.smn import cap_links, parse_cap
+    from datetime import timezone
+    alerts = parse_cap(CAP_DOC, CFG, now=datetime(2026, 12, 19, 23, tzinfo=timezone.utc))
+    assert parse_cap(CAP_DOC, CFG, now=datetime(2026, 12, 21, tzinfo=timezone.utc)) == []   # expired
+    assert [(a["area"], a["level"], a["phenomenon"]) for a in alerts] == [("Gualeguaychú", "yellow", "Tormentas")]
+    rss = '<rss><item><link>https://ssl.smn.gob.ar/CAP/CAP_20261219_1.xml</link></item></rss>'
+    assert cap_links(rss) == ["https://ssl.smn.gob.ar/CAP/CAP_20261219_1.xml"]
+    r = assess(None, None, {"storms": []}, CFG, smn={"alerts": alerts})
+    assert r["level"] == "watch" and "Gualeguaychú" in " ".join(r["lines"])
+
+
+def test_errors_never_carry_urls():
+    import requests
+    from stormwatch.__main__ import short_error
+    resp = requests.Response()
+    resp.status_code = 429
+    e = requests.HTTPError("429 for url: https://x.test/?latitude=-34.91&longitude=-56.17", response=resp)
+    assert short_error(e) == "HTTP 429 (rate limited)"
+    assert "latitude" not in short_error(RuntimeError("failed https://x.test/?latitude=-34.91"))

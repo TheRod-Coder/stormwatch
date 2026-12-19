@@ -2,27 +2,41 @@
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import requests
 
 from .alerts import decide, message
 from .assess import assess, threshold_for
 from .config import Config
 from .forecast import fetch_forecast
 from .ingredients import fetch_ingredients
+from .upstream import fetch_upstream
+from .satellite import fetch_satellite
+from .smn import fetch_smn
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
 from .push import push_public_key, send_push
 from .season import fetch_season
-from .tutiempo import fetch_tutiempo
+
+
+def short_error(e):
+    """A short, public-safe error: no URLs, which can carry the home location."""
+    if isinstance(e, requests.HTTPError) and e.response is not None:
+        return f"HTTP {e.response.status_code}" + (" (rate limited)" if e.response.status_code == 429 else "")
+    if isinstance(e, requests.RequestException):
+        return type(e).__name__
+    return re.sub(r"https?://\S+", "<url>", str(e))[:200]
 
 
 def safe(name, fn, errors):
     try:
         return fn()
     except Exception as e:  # one failing layer must not hide the others
-        errors.append(f"{name}: {e}")
+        errors.append(f"{name}: {short_error(e)}")
         return None
 
 
@@ -65,8 +79,7 @@ def send_test_alert():
 
 
 def append_log(path, status, now, keep_days=120):
-    """One row per run, to compare sources later (e.g. whether tutiempo caught storms we missed)."""
-    t = status.get("tutiempo") or {}
+    """One row per run, to compare sources later."""
     storms = (status.get("lightning") or {}).get("storms") or []
     etas = [s["eta_hours"] for s in storms if s.get("eta_hours") is not None]
     windows = (status.get("forecast") or {}).get("windows") or []
@@ -74,7 +87,10 @@ def append_log(path, status, now, keep_days=120):
            "ensemble_max_12h": max((w["probability"] for w in windows[:4]), default=None),
            "nearest_storm_km": min((s["nearest_km"] for s in storms), default=None),
            "eta_h": min(etas, default=None),
-           "tutiempo_storm_hours": [f"{h['date']} {h['hour']}" for h in t.get("storm_hours", [])] if t else None}
+           "upstream_thunder": [x["station"] for x in ((status.get("upstream") or {}).get("stations") or [])
+                                if x.get("thunder_minutes_ago") is not None],
+           "satellite_growing": len((status.get("satellite") or {}).get("storms") or []),
+           "smn_alerts": len((status.get("smn") or {}).get("alerts") or [])}
     cutoff = (now - timedelta(days=keep_days)).isoformat()
     rows = []
     if path.exists():
@@ -113,11 +129,17 @@ def main(argv=None):
     forecast = safe("forecast", lambda: fetch_forecast(cfg), errors)
     lightning = safe("lightning", lambda: fetch_lightning(cfg), errors)
     ingredients = safe("ingredients", lambda: fetch_ingredients(cfg), errors)
-    tutiempo = safe("tutiempo", lambda: fetch_tutiempo(cfg), errors)
-    result = assess(season, forecast, lightning, cfg, tutiempo=tutiempo, ingredients=ingredients)
+    upstream = safe("upstream", lambda: fetch_upstream(cfg), errors)
+    satellite = safe("satellite", lambda: fetch_satellite(cfg), errors)
+    smn = safe("smn", lambda: fetch_smn(cfg), errors)
+    result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
+                    satellite=satellite, smn=smn)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
-    status["tutiempo"] = tutiempo
+    status["satellite"] = satellite
+    status["smn"] = smn
+    status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
+                                                    "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {
         "models": ingredients["models"],
         "windows": [{"start": w["start"].isoformat(), "models": w["models"]} for w in ingredients["windows"]]}

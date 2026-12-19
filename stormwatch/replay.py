@@ -191,6 +191,57 @@ def report(all_results, storms, windows, start, end):
     return "\n".join(lines)
 
 
+def onsets(hours, gap_h=6):
+    """First thunder hour of each episode (no thunder in the `gap_h` hours before)."""
+    out, last = [], None
+    for t in sorted(hours):
+        if last is None or t - last > timedelta(hours=gap_h):
+            out.append(t)
+        last = t
+    return out
+
+
+def upstream_lead(start, end, session):
+    """How often thunder at upstream airports came 1 to 12 h before thunder at Carrasco, and how often not."""
+    from .upstream import STATIONS, fetch_rows
+    thunder = defaultdict(set)
+    chunk = datetime(start.year, start.month, start.day, tzinfo=timezone.utc)
+    stop = datetime(end.year, end.month, end.day, 23, 59, tzinfo=timezone.utc)
+    while chunk < stop:
+        chunk_end = min(chunk + timedelta(days=183), stop)
+        for r in fetch_rows(chunk, chunk_end, session, retries=5):
+            if "TS" in r["wx"]:
+                thunder[r["station"]].add(r["t"].replace(minute=0))
+        chunk = chunk_end
+    home = onsets(thunder.pop("SUMU", set()))
+    before = lambda st_hours, t: [h for h in st_hours if timedelta(hours=1) <= t - h <= timedelta(hours=12)]
+
+    rows, all_up = [], set()
+    for st, hours in thunder.items():
+        st_onsets = onsets(hours)
+        warned = [t for t in home if before(hours, t)]
+        followed = [o for o in st_onsets if any(timedelta(0) <= t - o <= timedelta(hours=12) for t in home)]
+        rows.append({"station": st, "name": STATIONS.get(st, st), "episodes": len(st_onsets),
+                     "carrasco_warned": len(warned) / len(home) if home else 0,
+                     "followed_by_carrasco": len(followed) / len(st_onsets) if st_onsets else 0})
+        all_up |= hours
+    leads = sorted((t - min(before(all_up, t))).total_seconds() / 3600 for t in home if before(all_up, t))
+    return {"carrasco_storms": len(home), "warned_by_any": len(leads) / len(home) if home else 0,
+            "median_lead_h": leads[len(leads) // 2] if leads else None, "stations": rows}
+
+
+def upstream_report(u):
+    lines = ["## Upstream airports: thunder 1 to 12 h before Carrasco", "",
+             f"Of {u['carrasco_storms']} storms at Carrasco, {u['warned_by_any']:.0%} had thunder at one of these airports "
+             f"1 to 12 h earlier (median head start {u['median_lead_h'] or 0:.1f} h).", "",
+             "| Airport | Thunder episodes | Carrasco storms it preceded | Its episodes followed by Carrasco thunder |",
+             "| --- | --- | --- | --- |"]
+    for r in sorted(u["stations"], key=lambda r: -r["carrasco_warned"]):
+        lines.append(f"| {r['name']} ({r['station']}) | {r['episodes']} | {r['carrasco_warned']:.0%} | "
+                     f"{r['followed_by_carrasco']:.0%} |")
+    return "\n".join(lines) + "\n"
+
+
 def model_report(per_model):
     lines = ["## Each model alone (best signal for that model)", "",
              "| Lead | Model | Windows with data | Best signal | Hit rate | False alarms | CSI |",
@@ -232,8 +283,14 @@ def main(argv=None):
                                   "results": evaluate({m: mw}, storms, windows, 1)}
 
     args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        upstream = upstream_lead(start, end, s)
+        up_text = "\n" + upstream_report(upstream)
+    except requests.RequestException as e:
+        upstream, up_text = None, f"\nUpstream replay failed: {e}\n"
     (args.out / "replay.md").write_text(report(all_results, storms, windows, start, end)
-                                        + model_report(per_model))
+                                        + model_report(per_model) + up_text)
+    (args.out / "upstream.json").write_text(json.dumps(upstream, indent=1))
     (args.out / "replay.json").write_text(json.dumps(all_results, indent=1))
     print((args.out / "replay.md").read_text())
 

@@ -39,7 +39,7 @@
   th { color: var(--muted); font-weight: 500; font-size: 13px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   svg text { fill: var(--muted); font-size: 11px; }
-  .err { color: var(--warning); font-size: 14px; margin-top: 12px; }
+  .err { color: var(--warning); font-size: 14px; margin-top: 12px; overflow-wrap: anywhere; }
   #alerts { margin: 0 0 16px; }
   #alerts ol { margin: 8px 0 0; padding-left: 22px; }
   #alerts li { margin: 4px 0; }
@@ -88,15 +88,15 @@
     </section>
     <section class="wide">
       <h2>Lightning in the last 10 minutes</h2>
+      <div class="muted" id="radar-time"></div>
       <div id="map"></div>
       <table id="storms"><thead><tr>
         <th>Where</th><th class="num">Distance</th><th class="num">Speed toward you</th><th class="num">Arrival</th>
       </tr></thead><tbody></tbody></table>
     </section>
-    <section class="wide" id="tutiempo-card" hidden>
-      <h2>Second opinion: Tutiempo</h2>
-      <div class="big" id="tutiempo-summary">–</div>
-      <div class="muted" id="tutiempo-detail"></div>
+    <section class="wide">
+      <h2>Other signals</h2>
+      <table id="sources"><tbody></tbody></table>
     </section>
   </div>
   <div class="err" id="errors"></div>
@@ -104,7 +104,8 @@
   <footer>
     Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON ensembles, CC BY 4.0).
     Lightning: NOAA GOES-19 GLM. Season: NOAA CPC.
-    Second opinion: <a href="https://en.tutiempo.net">tutiempo.net</a>. All thresholds are still being tuned.
+    Radar: <a href="https://www.rainviewer.com/">RainViewer</a>. Airports: Iowa State University METAR archive.
+    Warnings: <a href="https://www.smn.gob.ar/">SMN Argentina</a> (CC BY 4.0). All thresholds are still being tuned.
   </footer>
 </main>
 
@@ -153,7 +154,7 @@ function render(s) {
 
   drawChart(s);
   drawStorms(s);
-  drawTutiempo(s.tutiempo);
+  drawSources(s);
   $("errors").textContent = (s.errors || []).length ? "Some data could not be loaded: " + s.errors.join("; ") : "";
 }
 
@@ -201,6 +202,7 @@ function drawStorms(s) {
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
       { attribution: "© OpenStreetMap, © CARTO", maxZoom: 12 }).addTo(map);
   }
+  addRadar();
   if (layer) layer.remove();
   layer = L.layerGroup().addTo(map);
   L.circle([s.area.lat, s.area.lon], { radius: s.area.radius_km * 1000, color: "#58a6ff", weight: 1, fill: false }).addTo(layer);
@@ -239,20 +241,53 @@ function drawStorms(s) {
     td.className = "muted"; td.textContent = "No storms in range."; }
 }
 
-function drawTutiempo(t) {
-  $("tutiempo-card").hidden = !t;
-  if (!t) return;
-  if (t.storm_hours.length) {
-    const h = t.storm_hours[0];
-    $("tutiempo-summary").textContent = `Thunderstorms from ${h.hour}`;
-    $("tutiempo-detail").textContent = `${h.text}. Shown for comparison only: it doesn't trigger alerts until it proves itself here.`;
-  } else if (t.storm_days.length) {
-    $("tutiempo-summary").textContent = "Storms later this week";
-    $("tutiempo-detail").textContent = "Thunderstorms forecast on " + t.storm_days.map(d => d.date).join(", ") + ".";
-  } else {
-    $("tutiempo-summary").textContent = "No storms forecast";
-    $("tutiempo-detail").textContent = "Nothing stormy in its next 24 hours or 7 days.";
+
+// Radar from RainViewer (free for personal use, credit required): latest frame plus a toggle.
+let radarLayer, radarStamp = 0;
+async function addRadar() {
+  if (Date.now() - radarStamp < 5 * 60000) return;        // refresh every 5 minutes
+  radarStamp = Date.now();
+  try {
+    const r = await fetch("https://api.rainviewer.com/public/weather-maps.json");
+    const m = await r.json();
+    const frames = [...(m.radar.past || []), ...(m.radar.nowcast || [])];
+    const past = m.radar.past || [];
+    const frame = past[past.length - 1];
+    if (!frame) return;
+    const next = L.tileLayer(`${m.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+      opacity: 0.6, maxNativeZoom: 7, maxZoom: 12,
+      attribution: '<a href="https://www.rainviewer.com/">RainViewer</a> radar'});
+    next.addTo(map);
+    if (radarLayer) radarLayer.remove();
+    radarLayer = next;
+    $("radar-time").textContent = "Radar " + new Date(frame.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+      (frames.length > past.length ? " (radar forecast available)" : "");
+  } catch (e) {
+    $("radar-time").textContent = "Radar unavailable right now.";
   }
+}
+
+function drawSources(s) {
+  const rows = [];
+  const up = s.upstream && s.upstream.stations || [];
+  const stormy = up.filter(x => x.thunder_minutes_ago != null && x.station !== "SUMU");
+  rows.push(["Thunder at airports upstream", stormy.length
+    ? "Thunder at " + stormy.slice(0, 3).map(x => `${x.name} (${x.distance_km} km ${x.direction}, ${x.thunder_minutes_ago} min ago)`).join(", ")
+    : (s.upstream ? "No thunder reported" : "Unavailable")]);
+  const home = up.find(x => x.station === "SUMU");
+  if (home) rows.push(["Pressure at Carrasco", home.pressure_3h == null ? "–"
+    : `${home.pressure_1h ?? "–"} hPa in 1 h, ${home.pressure_3h} hPa in 3 h`]);
+  const sat = s.satellite;
+  rows.push(["Satellite (experimental)", !sat ? "Unavailable" : sat.storms.length
+    ? `Storm clouds building ${sat.storms[0].distance_km} km ${sat.storms[0].direction} (tops ${sat.storms[0].coldest_c} °C)`
+    : "No fast-growing storm clouds"]);
+  const smn = s.smn;
+  rows.push(["Argentina SMN warnings", !smn ? "Unavailable" : smn.alerts.length
+    ? smn.alerts.slice(0, 2).map(a => `${a.level[0].toUpperCase() + a.level.slice(1)} warning for ${a.phenomenon.toLowerCase()}${a.area ? " in " + a.area : ""} (${a.distance_km} km)`).join("; ")
+    : "None near the Río de la Plata"]);
+  const tbody = document.querySelector("#sources tbody");
+  tbody.innerHTML = "";
+  rows.forEach(([k, v]) => { const tr = tbody.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = v; });
 }
 
 async function load() {

@@ -41,7 +41,7 @@ def fetch_ingredients(cfg, session=None, now=None):
         try:
             model_windows[m] = windows_from_hourly(fetch_model(cfg, m, s))
         except (requests.RequestException, KeyError, ValueError) as e:
-            failed.append(f"{m}: {e}")
+            failed.append(f"{m}: {type(e).__name__}")
     if not model_windows:
         raise RuntimeError("no model data: " + "; ".join(failed))
     sig = signals(model_windows, cfg, now)

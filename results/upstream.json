@@ -1,0 +1,105 @@
+{
+ "carrasco_storms": 164,
+ "warned_by_any": 0.9024390243902439,
+ "median_lead_h": 8.0,
+ "stations": [
+  {
+   "station": "SAAV",
+   "name": "Santa Fe",
+   "episodes": 122,
+   "carrasco_warned": 0.17073170731707318,
+   "followed_by_carrasco": 0.21311475409836064
+  },
+  {
+   "station": "SULS",
+   "name": "Laguna del Sauce",
+   "episodes": 174,
+   "carrasco_warned": 0.1951219512195122,
+   "followed_by_carrasco": 0.26436781609195403
+  },
+  {
+   "station": "SAAC",
+   "name": "Concordia",
+   "episodes": 93,
+   "carrasco_warned": 0.09146341463414634,
+   "followed_by_carrasco": 0.17204301075268819
+  },
+  {
+   "station": "SUSO",
+   "name": "Salto",
+   "episodes": 164,
+   "carrasco_warned": 0.17073170731707318,
+   "followed_by_carrasco": 0.17073170731707318
+  },
+  {
+   "station": "SAZM",
+   "name": "Mar del Plata",
+   "episodes": 156,
+   "carrasco_warned": 0.32926829268292684,
+   "followed_by_carrasco": 0.3141025641025641
+  },
+  {
+   "station": "SUDU",
+   "name": "Durazno",
+   "episodes": 130,
+   "carrasco_warned": 0.18292682926829268,
+   "followed_by_carrasco": 0.26153846153846155
+  },
+  {
+   "station": "SUCA",
+   "name": "Colonia",
+   "episodes": 118,
+   "carrasco_warned": 0.31097560975609756,
+   "followed_by_carrasco": 0.4406779661016949
+  },
+  {
+   "station": "SAAR",
+   "name": "Rosario",
+   "episodes": 220,
+   "carrasco_warned": 0.3719512195121951,
+   "followed_by_carrasco": 0.2681818181818182
+  },
+  {
+   "station": "SBPK",
+   "name": "Pelotas",
+   "episodes": 174,
+   "carrasco_warned": 0.07926829268292683,
+   "followed_by_carrasco": 0.07471264367816093
+  },
+  {
+   "station": "SAEZ",
+   "name": "Ezeiza",
+   "episodes": 150,
+   "carrasco_warned": 0.43902439024390244,
+   "followed_by_carrasco": 0.5066666666666667
+  },
+  {
+   "station": "SABE",
+   "name": "Aeroparque",
+   "episodes": 156,
+   "carrasco_warned": 0.47560975609756095,
+   "followed_by_carrasco": 0.5
+  },
+  {
+   "station": "SADF",
+   "name": "San Fernando",
+   "episodes": 148,
+   "carrasco_warned": 0.42073170731707316,
+   "followed_by_carrasco": 0.4864864864864865
+  },
+  {
+   "station": "SAAP",
+   "name": "Paran\u00e1",
+   "episodes": 111,
+   "carrasco_warned": 0.12804878048780488,
+   "followed_by_carrasco": 0.2072072072072072
+  },
+  {
+   "station": "SAAG",
+   "name": "Gualeguaych\u00fa",
+   "episodes": 53,
+   "carrasco_warned": 0.10975609756097561,
+   "followed_by_carrasco": 0.3584905660377358
+  }
+ ]
+}
