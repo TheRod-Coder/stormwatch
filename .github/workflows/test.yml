@@ -21,6 +21,19 @@ jobs:
       - run: python -m pytest -q tests
       - name: Smoke test the live check (prints only, sends nothing)
         run: python -m stormwatch --out out/status.json
+      - name: Show the outlook on the PR
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open("out/status.json"))
+          w = d.get("weather") or {}
+          home = next((x for x in (d.get("upstream") or {}).get("stations", []) if x["station"] == "SUMU"), {})
+          text = [f"Level: {d['level']}"] + d["lines"] + [
+              f"Weather hours: {len(w.get('hours', []))}, now: {w.get('now')}, calm: {w.get('calm')}",
+              f"Carrasco pressure points: {len(home.get('pressure_history', []))}",
+              f"Errors: {d['errors'] or 'none'}"]
+          print("::notice title=Live outlook::" + "%0A".join(t.replace("%", "%25") for t in text))
+          PY
       - uses: actions/upload-artifact@v6
         with:
           name: status
