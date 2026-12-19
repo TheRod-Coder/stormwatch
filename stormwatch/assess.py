@@ -53,7 +53,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, tutiempo=None, ingr
             level = raise_to("warning" if hours_ahead < 12 else "watch")
             local = first["start"].astimezone(ZoneInfo(cfg.timezone))
             lines.append(f"Storm ingredients: {', '.join(MODEL_NAMES.get(m, m) for m in first['models'])} "
-                         f"signal a storm from {local:%a %H:%M}.")
+                         f"{'signals' if len(first['models']) == 1 else 'signal'} a storm from {local:%a %H:%M}.")
         else:
             lines.append("Storm ingredients: no model signals a storm in the next 48 h.")
 

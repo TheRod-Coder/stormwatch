@@ -161,7 +161,16 @@ function drawChart(s) {
   const svg = $("chart"); svg.innerHTML = "";
   const f = s.forecast;
   if (!f) { $("forecast-detail").textContent = "Forecast unavailable."; return; }
-  $("forecast-detail").textContent = `Share of ${f.runs} forecast runs that show a storm in each 3-hour window.`;
+  let detail = `Share of ${f.runs} forecast runs that show a storm in each 3-hour window.`;
+  const ing = s.ingredients && s.ingredients.windows.find(w => w.models.length);
+  if (ing) {
+    const names = { ecmwf_ifs025: "ECMWF", gfs_seamless: "GFS", icon_seamless: "ICON" };
+    const when = new Date(ing.start).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    detail += ` Storm ingredients: ${ing.models.map(m => names[m] || m).join(", ")} from ${when}.`;
+  } else if (s.ingredients) {
+    detail += " Storm ingredients: no model signals a storm.";
+  }
+  $("forecast-detail").textContent = detail;
   const W = svg.clientWidth || 900, H = 190, L = 34, B = 34, T = 10, n = f.windows.length;
   const ns = "http://www.w3.org/2000/svg";
   const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag);
