@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .geo import compass
+from .weather import max_gust, rain_3h
 
 LEVELS = ["clear", "watch", "warning", "imminent"]
 MODEL_NAMES = {"ecmwf_ifs025": "ECMWF", "gfs_seamless": "GFS", "icon_seamless": "ICON"}
@@ -19,7 +20,7 @@ def threshold_for(season, cfg):
 
 
 def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, upstream=None,
-           satellite=None, smn=None):
+           satellite=None, smn=None, weather=None):
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     thr = threshold_for(season, cfg)
@@ -130,4 +131,31 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         else:
             lines.append("Argentina SMN: no storm alerts near the Río de la Plata.")
 
+    if weather:
+        tz = ZoneInfo(cfg.timezone)
+        now = datetime.now(timezone.utc)
+        gust, at = max_gust(weather["hours"], now, cfg.wind_within_h)
+        if gust is not None and gust >= cfg.wind_gust_kmh:
+            level = raise_to("watch")
+            lines.append(f"Wind: gusts up to {gust} km/h around {at.astimezone(tz):%a %H:%M}.")
+        elif gust is not None:
+            lines.append(f"Wind: gusts up to {gust} km/h in the next {cfg.wind_within_h} h.")
+        mm, at = rain_3h(weather["hours"], now, cfg.heavy_rain_within_h)
+        if mm >= cfg.heavy_rain_3h_mm:
+            level = raise_to("watch")
+            lines.append(f"Heavy rain: about {mm:.0f} mm in 3 h from {at.astimezone(tz):%a %H:%M}.")
+        calm = weather.get("calm")
+        if calm:
+            lines.append(calm_line(calm, tz))
+
     return {"level": level, "lines": lines}
+
+
+def calm_line(calm, tz):
+    fmt = lambda t: t.astimezone(tz).strftime("%a %H:%M")
+    if calm["now"]:
+        return "Calm for the next 48 h." if calm["open_ended"] else f"Calm now, until about {fmt(calm['until'])}."
+    if calm["next_start"]:
+        end = "" if calm["open_ended"] else f" to {fmt(calm['next_end'])}"
+        return f"Not calm now. Next calm spell: {fmt(calm['next_start'])}{end}."
+    return "No calm spell of 3 h or more in the next 48 h."

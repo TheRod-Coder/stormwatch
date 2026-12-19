@@ -49,6 +49,9 @@
   button.secondary { background: var(--line); }
   textarea { width: 100%; height: 90px; margin-top: 10px; background: #0b0f13; color: var(--text);
              border: 1px solid var(--line); border-radius: 8px; font: 12px ui-monospace, monospace; }
+  .legend { margin-top: 4px; }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; }
+  .arrow { display: inline-block; }
   footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
   footer a { color: var(--muted); }
 </style>
@@ -72,6 +75,16 @@
 
   <div class="grid">
     <section>
+      <h2>Now at home</h2>
+      <div class="big" id="now-main">–</div>
+      <div class="muted" id="now-detail"></div>
+    </section>
+    <section>
+      <h2>Calm spell for a walk</h2>
+      <div class="big" id="calm-main">–</div>
+      <div class="muted" id="calm-detail"></div>
+    </section>
+    <section>
       <h2>Season</h2>
       <div class="big" id="season-phase">–</div>
       <div class="muted" id="season-detail"></div>
@@ -85,6 +98,18 @@
       <h2>Storm chance, next 48 hours</h2>
       <div class="muted" id="forecast-detail"></div>
       <svg id="chart" width="100%" height="190" role="img" aria-label="Storm probability by 3-hour window"></svg>
+    </section>
+    <section class="wide">
+      <h2>Rain and wind, next 48 hours</h2>
+      <div class="muted" id="rainwind-detail"></div>
+      <svg id="rainwind" width="100%" height="190" role="img" aria-label="Hourly rain and wind gusts"></svg>
+      <div class="muted legend"><span class="key" style="background:var(--bar)"></span>rain (mm per hour)
+        <span class="key" style="background:var(--watch)"></span>wind gusts (km/h)</div>
+    </section>
+    <section class="wide">
+      <h2>Pressure at Carrasco, last 24 hours</h2>
+      <div class="muted" id="pressure-detail"></div>
+      <svg id="pressure" width="100%" height="150" role="img" aria-label="Air pressure at Carrasco airport"></svg>
     </section>
     <section class="wide">
       <h2>Lightning in the last 10 minutes</h2>
@@ -102,7 +127,7 @@
   <div class="err" id="errors"></div>
 
   <footer>
-    Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON ensembles, CC BY 4.0).
+    Forecasts and current weather: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON, CC BY 4.0).
     Lightning: NOAA GOES-19 GLM. Season: NOAA CPC.
     Radar: <a href="https://www.rainviewer.com/">RainViewer</a>. Airports: Iowa State University METAR archive.
     Warnings: <a href="https://www.smn.gob.ar/">SMN Argentina</a> (CC BY 4.0). All thresholds are still being tuned.
@@ -152,7 +177,10 @@ function render(s) {
                 : `Normal season. Alerts start at ${Math.round(s.threshold * 100)}% of forecast runs.`);
   } else { $("season-phase").textContent = "Unavailable"; }
 
+  drawNow(s);
   drawChart(s);
+  drawRainWind(s);
+  drawPressure(s);
   drawStorms(s);
   drawSources(s);
   $("errors").textContent = (s.errors || []).length ? "Some data could not be loaded: " + s.errors.join("; ") : "";
@@ -192,6 +220,110 @@ function drawChart(s) {
   });
   el("line", { x1: L, x2: W, y1: y(s.threshold), y2: y(s.threshold), stroke: "var(--warning)", "stroke-dasharray": "4 4" });
   el("text", { x: W - 4, y: y(s.threshold) - 4, "text-anchor": "end" }, `alert at ${Math.round(s.threshold * 100)}%`);
+}
+
+// WMO weather codes, short and plain.
+const SKY = { 0: "Clear sky", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog",
+  51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+  61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
+  71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Light showers", 81: "Showers",
+  82: "Violent showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm",
+  96: "Thunderstorm with hail", 99: "Thunderstorm with hail" };
+const when = iso => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+// Wind direction is where it blows FROM; the arrow points where it blows TO.
+const arrow = deg => `<span class="arrow" style="transform:rotate(${(deg + 180) % 360}deg)">↑</span>`;
+
+function drawNow(s) {
+  const w = s.weather, up = (s.upstream && s.upstream.stations || []).find(x => x.station === "SUMU");
+  if (!w) { $("now-main").textContent = "Unavailable"; $("calm-main").textContent = "Unavailable"; return; }
+  const n = w.now;
+  $("now-main").textContent = `${Math.round(n.temp)} °C · ${SKY[n.code] || "–"}`;
+  $("now-detail").innerHTML = "";
+  const parts = [`Feels like ${Math.round(n.feels_like)} °C`, `humidity ${Math.round(n.humidity)}%`];
+  if (n.wind_kmh != null) parts.push(`wind ${Math.round(n.wind_kmh)} km/h from the ${compass(n.wind_dir)}` +
+    (n.gust_kmh != null ? `, gusts ${Math.round(n.gust_kmh)} km/h` : ""));
+  if (up && up.wind_kt != null) parts.push(`Carrasco airport reports ${Math.round(up.wind_kt * 1.852)} km/h` +
+    (up.wind_dir ? ` from the ${compass(up.wind_dir)}` : ""));
+  $("now-detail").textContent = parts.join(", ") + ".";
+  if (n.wind_dir != null) $("now-detail").insertAdjacentHTML("afterbegin", arrow(n.wind_dir) + " ");
+
+  const c = w.calm;
+  if (!c) return;
+  if (c.now) {
+    $("calm-main").textContent = c.open_ended ? "Calm for the next 48 h" : `Calm until ${when(c.until)}`;
+    $("calm-detail").textContent = "No rain, strong gusts or storms expected until then.";
+  } else if (c.next_start) {
+    $("calm-main").textContent = `Next calm: ${when(c.next_start)}`;
+    $("calm-detail").textContent = c.open_ended ? "Then calm to the end of the forecast."
+      : `Until about ${when(c.next_end)}.`;
+  } else {
+    $("calm-main").textContent = "No calm spell soon";
+    $("calm-detail").textContent = "No 3-hour stretch without rain, wind or storms in the next 48 h.";
+  }
+}
+
+function svgHelper(svg) {
+  const ns = "http://www.w3.org/2000/svg";
+  svg.innerHTML = "";
+  return (tag, attrs, text) => { const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+}
+
+function drawRainWind(s) {
+  const svg = $("rainwind"), el = svgHelper(svg);
+  const hours = (s.weather && s.weather.hours || []).slice(0, 48);
+  if (!hours.length) { $("rainwind-detail").textContent = "Unavailable."; return; }
+  const total = hours.reduce((a, h) => a + (h.rain_mm || 0), 0);
+  const top = hours.reduce((a, h) => (h.gust_kmh || 0) > (a.gust_kmh || 0) ? h : a, hours[0]);
+  $("rainwind-detail").textContent = `${total < 0.5 ? "Little or no rain" : `About ${Math.round(total)} mm of rain`} in the next 48 h. ` +
+    `Strongest gusts about ${Math.round(top.gust_kmh)} km/h (${when(top.t)}).`;
+  const W = svg.clientWidth || 900, H = 190, L = 34, R = 40, B = 34, T = 10, n = hours.length, bw = (W - L - R) / n;
+  const maxRain = Math.max(5, ...hours.map(h => h.rain_mm || 0)), maxGust = Math.max(80, ...hours.map(h => h.gust_kmh || 0));
+  const yr = v => T + (H - T - B) * (1 - v / maxRain), yg = v => T + (H - T - B) * (1 - v / maxGust);
+  [0, .5, 1].forEach(p => {
+    el("line", { x1: L, x2: W - R, y1: yr(p * maxRain), y2: yr(p * maxRain), stroke: "#2a3441" });
+    el("text", { x: L - 6, y: yr(p * maxRain) + 4, "text-anchor": "end" }, `${Math.round(p * maxRain)}`);
+    el("text", { x: W - R + 6, y: yg(p * maxGust) + 4 }, `${Math.round(p * maxGust)}`);
+  });
+  hours.forEach((h, i) => {
+    const r = h.rain_mm || 0, start = new Date(h.t);
+    if (r > 0) {
+      const bar = el("rect", { x: L + i * bw + 1, y: yr(r), width: Math.max(bw - 2, 1), height: (H - T - B) * r / maxRain,
+        rx: 1, fill: "var(--bar)", opacity: h.rain_prob == null ? 1 : Math.max(.35, h.rain_prob / 100) });
+      bar.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "title")).textContent =
+        `${when(h.t)}: ${r} mm (${h.rain_prob ?? "–"}% chance), gusts ${Math.round(h.gust_kmh)} km/h`;
+    }
+    if (start.getHours() === 0 || (i === 0 && start.getHours() < 21))
+      el("text", { x: L + i * bw, y: H - B + 16 }, start.toLocaleDateString([], { weekday: "short" }));
+    if (start.getHours() % 6 === 0) el("text", { x: L + i * bw, y: H - B + 30 }, String(start.getHours()).padStart(2, "0") + "h");
+  });
+  const pts = hours.map((h, i) => `${L + (i + .5) * bw},${yg(h.gust_kmh || 0)}`).join(" ");
+  el("polyline", { points: pts, fill: "none", stroke: "var(--watch)", "stroke-width": 2 });
+  const lim = 60;
+  el("line", { x1: L, x2: W - R, y1: yg(lim), y2: yg(lim), stroke: "var(--warning)", "stroke-dasharray": "4 4" });
+  el("text", { x: W - R - 4, y: yg(lim) - 4, "text-anchor": "end" }, `strong wind ${lim} km/h`);
+}
+
+function drawPressure(s) {
+  const svg = $("pressure"), el = svgHelper(svg);
+  const home = (s.upstream && s.upstream.stations || []).find(x => x.station === "SUMU");
+  const pts = home && home.pressure_history || [];
+  if (pts.length < 2) { $("pressure-detail").textContent = "Unavailable."; return; }
+  const first = pts[0][1], last = pts[pts.length - 1][1], d3 = home.pressure_3h;
+  const trend = d3 == null ? "" : d3 <= -3 ? "Falling fast, which often comes before a storm or front." :
+    d3 <= -1 ? "Falling." : d3 >= 1 ? "Rising, which usually means settling weather." : "Steady.";
+  $("pressure-detail").textContent = `${last.toFixed(1)} hPa now, ${(last - first >= 0 ? "+" : "") + (last - first).toFixed(1)} hPa in 24 h` +
+    (d3 == null ? "." : `, ${(d3 >= 0 ? "+" : "") + d3} hPa in 3 h. ${trend}`);
+  const W = svg.clientWidth || 900, H = 150, L = 44, B = 24, T = 10;
+  const t0 = new Date(pts[0][0]).getTime(), t1 = new Date(pts[pts.length - 1][0]).getTime();
+  const vals = pts.map(p => p[1]), lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+  const x = t => L + (W - L - 4) * (new Date(t).getTime() - t0) / Math.max(1, t1 - t0);
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  [lo, (lo + hi) / 2, hi].forEach(v => { el("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "#2a3441" });
+    el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(0)); });
+  el("polyline", { points: pts.map(p => `${x(p[0])},${y(p[1])}`).join(" "), fill: "none", stroke: "var(--bar)", "stroke-width": 2 });
+  for (let h = Math.ceil(t0 / 21600000) * 21600000; h <= t1; h += 21600000)
+    el("text", { x: x(h), y: H - 6, "text-anchor": "middle" }, new Date(h).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
 }
 
 function drawStorms(s) {

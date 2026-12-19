@@ -35,14 +35,15 @@ def parse_rows(text):
         alti = num("alti")
         rows.append({"station": r["station"], "t": t, "lat": lat, "lon": lon,
                      "wx": "" if r.get("wxcodes") in (None, "M") else r["wxcodes"],
-                     "hpa": alti * INHG_TO_HPA if alti else None, "gust_kt": num("gust")})
+                     "hpa": alti * INHG_TO_HPA if alti else None, "gust_kt": num("gust"),
+                     "wind_kt": num("sknt"), "wind_dir": num("drct")})
     return rows
 
 
 def fetch_rows(start, end, session, stations=STATIONS, retries=0):
     """retries: how many times to wait and retry when IEM says too many requests (replay only)."""
     params = {
-        "station": list(stations), "data": ["wxcodes", "alti", "gust"], "tz": "Etc/UTC",
+        "station": list(stations), "data": ["wxcodes", "alti", "gust", "sknt", "drct"], "tz": "Etc/UTC",
         "format": "onlycomma", "latlon": "yes", "missing": "M", "report_type": [3, 4],
         "year1": start.year, "month1": start.month, "day1": start.day, "hour1": start.hour, "minute1": start.minute,
         "year2": end.year, "month2": end.month, "day2": end.day, "hour2": end.hour, "minute2": end.minute}
@@ -84,12 +85,17 @@ def summarise(rows, cfg, now):
             "thunder_minutes_ago": round((now - thunder[-1]["t"]).total_seconds() / 60) if thunder else None,
             "pressure_1h": pressure_change(obs, 1, now), "pressure_3h": pressure_change(obs, 3, now),
             "max_gust_kt": max(gusts) if gusts else None,
+            "wind_kt": last.get("wind_kt"), "wind_dir": last.get("wind_dir"),
         })
+        if st == "SUMU":   # pressure history for home, one point per report
+            out[-1]["pressure_history"] = [[o["t"].isoformat(timespec="minutes"), round(o["hpa"], 1)]
+                                           for o in obs if o["hpa"] is not None
+                                           and now - o["t"] <= timedelta(hours=cfg.pressure_history_hours)]
     return sorted(out, key=lambda s: s["distance_km"])
 
 
 def fetch_upstream(cfg, session=None, now=None):
     s = session or requests.Session()
     now = now or datetime.now(timezone.utc)
-    rows = fetch_rows(now - timedelta(hours=4), now + timedelta(minutes=5), s)
+    rows = fetch_rows(now - timedelta(hours=max(4, cfg.pressure_history_hours)), now + timedelta(minutes=5), s)
     return {"as_of": now, "stations": summarise(rows, cfg, now)}

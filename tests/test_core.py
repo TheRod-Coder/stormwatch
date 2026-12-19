@@ -263,3 +263,54 @@ def test_errors_never_carry_urls():
     e = requests.HTTPError("429 for url: https://x.test/?latitude=-34.91&longitude=-56.17", response=resp)
     assert short_error(e) == "HTTP 429 (rate limited)"
     assert "latitude" not in short_error(RuntimeError("failed https://x.test/?latitude=-34.91"))
+
+
+def _hours(now, n=48, over=None):
+    from datetime import timedelta
+    base = {"rain_mm": 0.0, "rain_prob": 5, "gust_kmh": 20, "wind_kmh": 10, "wind_dir": 90, "code": 1, "temp": 24}
+    out = []
+    for i in range(n):
+        h = dict(base, t=now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=i))
+        h.update((over or {}).get(i, {}))
+        out.append(h)
+    return out
+
+
+def test_calm_spells():
+    from datetime import timedelta, timezone
+    from stormwatch.weather import calm_spells, storm_hours
+    now = datetime(2026, 12, 20, 12, 10, tzinfo=timezone.utc)
+    hours = _hours(now, 12, over={3: {"rain_mm": 2.0}, 4: {"gust_kmh": 55}})
+    c = calm_spells(hours, [], CFG, now)
+    assert c["now"] and c["until"] == hours[3]["t"]
+    # storm windows from other layers count as not calm
+    spans = storm_hours(None, {"windows": [{"start": hours[0]["t"], "models": ["gfs_seamless"]}]}, None, 0.4, now)
+    c = calm_spells(hours, spans, CFG, now)
+    assert not c["now"] and c["next_start"] == hours[5]["t"] and c["open_ended"]
+    assert calm_spells(_hours(now, 6), [], CFG, now)["open_ended"]
+
+
+def test_wind_and_heavy_rain_raise_watch():
+    from datetime import timezone
+    from stormwatch.weather import calm_spells
+    now = datetime.now(timezone.utc)
+    quiet = _hours(now)
+    w = {"hours": quiet, "calm": calm_spells(quiet, [], CFG, now)}
+    r = assess(None, None, {"storms": []}, CFG, weather=w)
+    assert r["level"] == "clear" and any(l.startswith("Calm") for l in r["lines"])
+    windy = _hours(now, over={2: {"gust_kmh": 72}})
+    r = assess(None, None, {"storms": []}, CFG, weather={"hours": windy})
+    assert r["level"] == "watch" and "72 km/h" in " ".join(r["lines"])
+    wet = _hours(now, over={5: {"rain_mm": 9}, 6: {"rain_mm": 8}, 7: {"rain_mm": 6}})
+    r = assess(None, None, {"storms": []}, CFG, weather={"hours": wet})
+    assert r["level"] == "watch" and "Heavy rain: about 23 mm" in " ".join(r["lines"])
+
+
+def test_pressure_history_for_home():
+    from datetime import timedelta, timezone
+    from stormwatch.upstream import summarise
+    now = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+    rows = [{"station": "SUMU", "t": now - timedelta(hours=h), "lat": -34.84, "lon": -56.03, "wx": "",
+             "hpa": 1012 - h * 0.2, "gust_kt": None, "wind_kt": 8, "wind_dir": 120} for h in range(30, -1, -1)]
+    home = summarise(rows, CFG, now)[0]
+    assert len(home["pressure_history"]) == 25 and home["wind_kt"] == 8
