@@ -271,7 +271,7 @@ function drawSources(s) {
   const rows = [];
   const up = s.upstream && s.upstream.stations || [];
   const stormy = up.filter(x => x.thunder_minutes_ago != null && x.station !== "SUMU");
-  rows.push(["Upstream airports", stormy.length
+  rows.push(["Thunder at airports upstream", stormy.length
     ? "Thunder at " + stormy.slice(0, 3).map(x => `${x.name} (${x.distance_km} km ${x.direction}, ${x.thunder_minutes_ago} min ago)`).join(", ")
     : (s.upstream ? "No thunder reported" : "Unavailable")]);
   const home = up.find(x => x.station === "SUMU");

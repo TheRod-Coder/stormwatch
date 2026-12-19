@@ -209,7 +209,11 @@ def test_assess_upstream():
     r = assess(None, None, {"storms": []}, CFG, upstream=up)
     assert r["level"] == "watch"
     text = " ".join(r["lines"])
-    assert "Ezeiza (230 km west)" in text and "falling fast" in text and "74 km/h" in text
+    assert "Ezeiza (230 km west)" in text and "51%" in text and "falling fast" in text and "74 km/h" in text
+    up["stations"][0]["station"] = "SBPK"                      # Pelotas: rarely reaches Montevideo
+    up["stations"][1]["pressure_1h"] = up["stations"][1]["pressure_3h"] = 0
+    r = assess(None, None, {"storms": []}, CFG, upstream=up)
+    assert r["level"] == "clear" and "rarely" in " ".join(r["lines"])
 
 
 def test_satellite_geometry_and_growth():

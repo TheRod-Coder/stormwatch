@@ -26,6 +26,12 @@ class Config:
     # Upstream stations (METAR). Thresholds are first guesses until the upstream replay says otherwise.
     upstream_thunder_hours: float = 2.0       # thunder reported in the last 2 h counts
     upstream_max_km: float = 400.0
+    # From the 2023-2026 replay: share of each airport's thunder episodes followed by thunder at Carrasco
+    # within 12 h. Airports at or above upstream_min_odds raise a watch; the rest are only listed.
+    upstream_odds: dict = field(default_factory=lambda: {
+        "SAEZ": 0.51, "SABE": 0.50, "SADF": 0.49, "SUCA": 0.44, "SAAG": 0.36, "SAZM": 0.31, "SAAR": 0.27,
+        "SULS": 0.26, "SUDU": 0.26, "SAAV": 0.21, "SAAP": 0.21, "SUSO": 0.17, "SAAC": 0.17, "SBPK": 0.07})
+    upstream_min_odds: float = 0.35
     pressure_drop_1h: float = -2.0            # hPa in 1 h at Carrasco: a sharp drop
     pressure_drop_3h: float = -3.0            # hPa in 3 h
     gust_kt: float = 35.0                     # about 65 km/h

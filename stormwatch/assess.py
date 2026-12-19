@@ -84,10 +84,18 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         stormy = [x for x in stations if x["thunder_minutes_ago"] is not None
                   and x["distance_km"] <= cfg.upstream_max_km and x["station"] != "SUMU"]
         home = next((x for x in stations if x["station"] == "SUMU"), None)
-        if stormy:
+        likely = [x for x in stormy if cfg.upstream_odds.get(x["station"], 0) >= cfg.upstream_min_odds]
+        if likely:
             level = raise_to("watch")
-            names = ", ".join(f"{x['name']} ({x['distance_km']} km {x['direction']})" for x in stormy[:3])
-            lines.append(f"Upstream airports: thunder reported at {names} in the last {cfg.upstream_thunder_hours:.0f} h.")
+            x = max(likely, key=lambda x: cfg.upstream_odds[x["station"]])
+            odds = cfg.upstream_odds[x["station"]]
+            lines.append(f"Upstream: thunder at {x['name']} ({x['distance_km']} km {x['direction']}) "
+                         f"{x['thunder_minutes_ago']} min ago. In past years, {odds:.0%} of storms there "
+                         f"reached Montevideo within 12 h.")
+        others = [x for x in stormy if x not in likely]
+        if others:
+            lines.append("Thunder also at " + ", ".join(f"{x['name']} ({x['distance_km']} km {x['direction']})"
+                                                       for x in others[:3]) + ", which rarely reaches Montevideo.")
         if home and ((home["pressure_1h"] is not None and home["pressure_1h"] <= cfg.pressure_drop_1h)
                      or (home["pressure_3h"] is not None and home["pressure_3h"] <= cfg.pressure_drop_3h)):
             level = raise_to("watch")
