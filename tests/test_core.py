@@ -344,3 +344,26 @@ def test_send_push_to_signed_up_phones(monkeypatch):
     n = send_push("t", "b", send=send, fetch_signups=signups, drop=lambda s, e: dropped.append(e))
     assert n == 2 and seen == ["mine", "friend", "old"] and dropped == ["old"]   # no duplicate, gone one dropped
     assert list_token("s") == list_token("s") != list_token("t")
+
+
+def test_assess_in_spanish_keeps_level():
+    season = {"phase": "strong_el_nino", "index": 1.8, "period": "OND"}
+    close = {"storms": [{"nearest_km": 150.0, "direction": 250, "flashes": 40, "eta_hours": 3.5,
+                         "closing_kmh": 45, "speed_kmh": 40}]}
+    en = assess(season, None, close, CFG)
+    es = assess(season, None, close, CFG, lang="es")
+    assert en["level"] == es["level"] == "warning"
+    assert len(en["lines"]) == len(es["lines"])
+    assert es["lines"][0].startswith("Temporada: El Niño fuerte")
+    assert "Tormenta a 150 km al oeste" in es["lines"][2] and "3,5 h" in es["lines"][2]
+
+
+def test_push_carries_both_languages(monkeypatch):
+    import json as _json
+    from stormwatch.push import send_push
+    sent = []
+    monkeypatch.setenv("PUSH_SECRET", "x")
+    monkeypatch.setenv("PUSH_SUBSCRIPTIONS", '[{"endpoint": "https://web.push.apple.com/a", "keys": {}}]')
+    n = send_push("Storm", "line", send=lambda sub, payload: sent.append(_json.loads(payload)),
+                  fetch_signups=lambda s: [], spanish=("Tormenta", "línea " * 500))
+    assert n == 1 and sent[0]["title_es"] == "Tormenta" and len(sent[0]["body_es"]) <= 1300

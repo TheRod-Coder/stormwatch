@@ -23,6 +23,8 @@ CONTACT = "https://therod-coder.github.io"
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 TTL_SECONDS = 3 * 3600  # an alert that waited 3 hours in Apple's queue is stale
 
+MAX_BODY = 1300       # both languages must fit in one push (about 4 KB)
+
 
 def private_key(secret):
     n = int.from_bytes(hashlib.sha256(("stormwatch-push:" + secret).encode()).digest(), "big")
@@ -78,8 +80,9 @@ def push_public_key():
     return public_key(secret) if secret else None
 
 
-def send_push(title, body, send=None, fetch_signups=signed_up, drop=forget):
-    """Send to every phone. Returns how many got it; raises if any failed."""
+def send_push(title, body, send=None, fetch_signups=signed_up, drop=forget, spanish=None):
+    """Send to every phone. Returns how many got it; raises if any failed.
+    spanish is an optional (title, body); each phone shows the language it is set to."""
     secret = os.environ.get("PUSH_SECRET")
     own = parse_subscriptions(os.environ.get("PUSH_SUBSCRIPTIONS"))
     problems = []
@@ -106,7 +109,10 @@ def send_push(title, body, send=None, fetch_signups=signed_up, drop=forget):
             webpush(sub, payload, vapid_private_key=vapid, vapid_claims={"sub": CONTACT, "exp": int(time.time()) + 3600},
                     ttl=TTL_SECONDS, headers={"Urgency": "high"}, timeout=30)
 
-    payload = json.dumps({"title": title, "body": body})
+    message = {"title": title, "body": body[:MAX_BODY]}
+    if spanish:
+        message.update(title_es=spanish[0], body_es=spanish[1][:MAX_BODY])
+    payload = json.dumps(message, ensure_ascii=False)
     sent, failures, gone = 0, problems, 0
     for i, (sub, from_signup) in enumerate(subs, 1):
         try:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import requests
 
-from .alerts import decide, message
+from .alerts import decide, message, spanish_title
 from .assess import assess, threshold_for
 from .config import Config
 from .forecast import fetch_forecast
@@ -73,7 +73,9 @@ def send_test_alert():
         "*Stormwatch test*\nWhatsApp alerts are working. You'll get a message when a storm is on its way."), errors)
     phones = safe("push", lambda: send_push(
         "Stormwatch test", "Phone alerts are working. You'll get one when a storm is on its way.",
-        fetch_signups=lambda secret: []), errors)   # tests go to your own phones only, never to sign-ups
+        fetch_signups=lambda secret: [],    # tests go to your own phones only, never to sign-ups
+        spanish=("Prueba de Stormwatch", "Las alertas funcionan. Vas a recibir una cuando venga una tormenta.")),
+        errors)
     print("WhatsApp test sent." if wa else "WhatsApp test NOT sent: add CALLMEBOT_PHONE and CALLMEBOT_APIKEY secrets.")
     print(f"Phone test sent to {phones} phone(s)." if phones else
           "Phone test NOT sent: add PUSH_SECRET and PUSH_SUBSCRIPTIONS secrets.")
@@ -145,8 +147,11 @@ def main(argv=None):
         weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))
     result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
                     satellite=satellite, smn=smn, weather=weather)
+    result_es = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
+                       satellite=satellite, smn=smn, weather=weather, lang="es")
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
+    status["lines_es"] = result_es["lines"]
     status["satellite"] = satellite
     status["smn"] = smn
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
@@ -170,7 +175,9 @@ def main(argv=None):
             sent = False
             if args.notify:
                 sent = bool(safe("whatsapp", lambda: send_whatsapp(text), errors))
-                sent = bool(safe("push", lambda: send_push(title, "\n".join(result["lines"])), errors)) or sent
+                sent = bool(safe("push", lambda: send_push(
+                    title, "\n".join(result["lines"]),
+                    spanish=(spanish_title(title), "\n".join(result_es["lines"]))), errors)) or sent
             if not args.notify:
                 print("[alert, --notify is off]\n" + text)
             state["last_alert"] = {"at": now.isoformat(), "title": title, "sent": bool(sent)}
