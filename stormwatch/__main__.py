@@ -18,7 +18,7 @@ from .predictor import live_chances
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
-from .weather import calm_spells, fetch_weather, storm_hours
+from .weather import calm_spells, fetch_weather, storm_hours, use_observed
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
 from .push import push_public_key, send_push
@@ -167,6 +167,9 @@ def main(argv=None):
     satellite = safe("satellite", lambda: fetch_satellite(cfg), errors)
     smn = safe("smn", lambda: fetch_smn(cfg), errors)
     weather = safe("weather", lambda: fetch_weather(cfg), errors)
+    if weather and upstream:
+        home = next((x for x in upstream["stations"] if x["station"] == "SUMU"), None)
+        weather["now"] = use_observed(weather["now"], home, datetime.now(timezone.utc))
     if weather:
         spans = storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), datetime.now(timezone.utc))
         weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))

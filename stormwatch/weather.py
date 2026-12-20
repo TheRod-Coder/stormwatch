@@ -46,6 +46,27 @@ def fetch_weather(cfg, session=None):
     return parse(r.json())
 
 
+OBS_FRESH = timedelta(minutes=100)
+
+
+def use_observed(now_wx, station, now):
+    """The forecast's 'now' is a model guess; the airport's latest report is what is really happening.
+    Replace sky and temperature with Carrasco's report when it is fresh. Feels-like moves with the temperature."""
+    if not now_wx or not station or station.get("sky_code") is None or not station.get("last_report"):
+        return now_wx
+    t = datetime.fromisoformat(station["last_report"])
+    if now - t > OBS_FRESH:
+        return now_wx
+    out = dict(now_wx, code=station["sky_code"], observed_at=station["last_report"], model_code=now_wx.get("code"))
+    if station.get("temp_c") is not None:
+        if out.get("temp") is not None and out.get("feels_like") is not None:
+            out["feels_like"] = round(out["feels_like"] + station["temp_c"] - out["temp"], 1)
+        out["temp"] = station["temp_c"]
+    if station["sky_code"] < 50:
+        out["rain_mm"] = 0.0
+    return out
+
+
 def storm_hours(forecast, ingredients, lightning, threshold, now):
     """Hours that some storm layer flags: ensemble windows over the alert line, model ingredient windows,
     and the arrival of a storm that is on its way."""

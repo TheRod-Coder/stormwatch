@@ -36,14 +36,16 @@ def parse_rows(text):
         rows.append({"station": r["station"], "t": t, "lat": lat, "lon": lon,
                      "wx": "" if r.get("wxcodes") in (None, "M") else r["wxcodes"],
                      "hpa": alti * INHG_TO_HPA if alti else None, "gust_kt": num("gust"),
-                     "wind_kt": num("sknt"), "wind_dir": num("drct")})
+                     "wind_kt": num("sknt"), "wind_dir": num("drct"),
+                     "sky": [r[k] for k in ("skyc1", "skyc2", "skyc3") if r.get(k) not in (None, "", "M")],
+                     "temp_c": round((num("tmpf") - 32) / 1.8, 1) if num("tmpf") is not None else None})
     return rows
 
 
 def fetch_rows(start, end, session, stations=STATIONS, retries=0):
     """retries: how many times to wait and retry when IEM says too many requests (replay only)."""
     params = {
-        "station": list(stations), "data": ["wxcodes", "alti", "gust", "sknt", "drct"], "tz": "Etc/UTC",
+        "station": list(stations), "data": ["wxcodes", "alti", "gust", "sknt", "drct", "skyc1", "skyc2", "skyc3", "tmpf"], "tz": "Etc/UTC",
         "format": "onlycomma", "latlon": "yes", "missing": "M", "report_type": [3, 4],
         "year1": start.year, "month1": start.month, "day1": start.day, "hour1": start.hour, "minute1": start.minute,
         "year2": end.year, "month2": end.month, "day2": end.day, "hour2": end.hour, "minute2": end.minute}
@@ -54,6 +56,26 @@ def fetch_rows(start, end, session, stations=STATIONS, retries=0):
         time.sleep(30 * (attempt + 1))
     r.raise_for_status()
     return parse_rows(r.text)
+
+
+COVER = {"FEW": 1, "SCT": 2, "BKN": 2, "OVC": 3, "VV": 3}
+
+
+def sky_code(wx, sky):
+    """What the airport sees now, as a WMO weather code like the forecast uses (0 clear ... 95 thunder)."""
+    w = wx or ""
+    if "TS" in w:
+        return 95
+    strength = 0 if w.startswith("-") else 2 if w.startswith("+") else 1
+    if "SH" in w and ("RA" in w or "GR" in w or "GS" in w):
+        return (80, 81, 82)[strength]
+    if "RA" in w:
+        return (61, 63, 65)[strength]
+    if "DZ" in w:
+        return (51, 53, 55)[strength]
+    if "FG" in w and "BCFG" not in w and "MIFG" not in w:
+        return 45
+    return max([COVER.get(c, 0) for c in sky] + [0])
 
 
 def pressure_change(obs, hours, now):
@@ -89,6 +111,8 @@ def summarise(rows, cfg, now):
             "wind_kt": last.get("wind_kt"), "wind_dir": last.get("wind_dir"),
         })
         if st == "SUMU":   # pressure history for home, one point per report
+            out[-1]["temp_c"] = last.get("temp_c")
+            out[-1]["sky_code"] = sky_code(last["wx"], last.get("sky") or [])
             out[-1]["pressure_history"] = [[o["t"].isoformat(timespec="minutes"), round(o["hpa"], 1)]
                                            for o in obs if o["hpa"] is not None
                                            and now - o["t"] <= timedelta(hours=cfg.pressure_history_hours)]

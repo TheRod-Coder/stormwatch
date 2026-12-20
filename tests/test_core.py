@@ -428,3 +428,19 @@ def test_retrain_guard():
     old = {"next12": {"predictor": {"brier_skill": 0.40}}, "tomorrow": {"predictor": {"brier_skill": 0.30}}}
     new = {"next12": {"predictor": {"brier_skill": 0.39}}, "tomorrow": {"predictor": {"brier_skill": 0.20}}}
     assert worse(old, new) == ["tomorrow"] and worse({}, new) == []
+
+
+def test_observed_now_beats_model():
+    from datetime import timezone
+    from stormwatch.upstream import sky_code
+    from stormwatch.weather import use_observed
+    assert sky_code("", ["SCT", "BKN"]) == 2 and sky_code("-RA", ["FEW"]) == 61
+    assert sky_code("+SHRA", []) == 82 and sky_code("VCTS", []) == 95 and sky_code("", []) == 0
+    now = datetime(2026, 12, 20, 15, 10, tzinfo=timezone.utc)
+    model = {"temp": 21.7, "feels_like": 26.1, "code": 81, "rain_mm": 1.08}
+    sumu = {"sky_code": 2, "temp_c": 26.0, "last_report": "2026-12-20T15:00:00+00:00"}
+    got = use_observed(model, sumu, now)
+    assert got["code"] == 2 and got["temp"] == 26.0 and got["rain_mm"] == 0.0 and got["model_code"] == 81
+    assert got["feels_like"] == 30.4
+    old = dict(sumu, last_report="2026-12-20T12:00:00+00:00")
+    assert use_observed(model, old, now) == model
