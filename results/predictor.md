@@ -1,32 +1,32 @@
-# Stormwatch's own predictor: tested on 2026, trained on 2023-2025
+# Stormwatch's own predictor: tested on the year from 2025-12-20, trained on the years before
 
 Hit rate = share of storm periods it flagged. False alarms = share of its flags with no storm.
 Brier skill: 0 = no better than always saying the average, 1 = perfect.
 
 ## Next 12 hours
 
-2776 test cases (7% with a storm); trained on 8741.
+2872 test cases (7% with a storm); trained on 8651.
 
 | | Hit rate | False alarms | CSI |
 | --- | --- | --- | --- |
-| Today's rules | 80% | 60% | 0.37 |
-| Predictor, same hit rate (alert at 12%) | 80% | 57% | 0.39 |
-| Predictor, best balance (alert at 37%) | 62% | 38% | 0.45 |
+| Today's rules | 79% | 60% | 0.36 |
+| Predictor, same hit rate (alert at 13%) | 79% | 53% | 0.41 |
+| Predictor, best balance (alert at 26%) | 72% | 42% | 0.47 |
 
-Brier skill of the percentage: 0.40
+Brier skill of the percentage: 0.42 (learner: trees; logistic 0.41, trees 0.42)
 
-Strongest signals: icon_seamless_rain (+0.62), lightning_mid (+0.51), icon_seamless_cape (+0.45), rules (+0.36), lightning_near (+0.32), ecmwf_ifs025_rain (+0.26)
+Signals that matter most: icon_seamless_rain (+0.042), rules (+0.039), gfs_seamless_mid_humidity (+0.039), gfs_seamless_moisture (+0.035), icon_seamless_cape (+0.028), ecmwf_ifs025_rain (+0.024)
 
 ## Tomorrow (12 to 36 hours ahead)
 
-2792 test cases (12% with a storm); trained on 8760.
+2888 test cases (12% with a storm); trained on 8664.
 
 | | Hit rate | False alarms | CSI |
 | --- | --- | --- | --- |
-| Today's rules | 73% | 45% | 0.46 |
-| Predictor, same hit rate (alert at 17%) | 73% | 52% | 0.41 |
-| Predictor, best balance (alert at 31%) | 67% | 45% | 0.43 |
+| Today's rules | 71% | 47% | 0.43 |
+| Predictor, same hit rate (alert at 22%) | 71% | 57% | 0.37 |
+| Predictor, best balance (alert at 31%) | 63% | 48% | 0.40 |
 
-Brier skill of the percentage: 0.31
+Brier skill of the percentage: 0.31 (learner: trees; logistic 0.28, trees 0.31)
 
-Strongest signals: ecmwf_ifs025_rain (+0.57), rules (+0.55), gfs_seamless_cape (-0.52), gfs_seamless_instability (+0.35), gfs_seamless_rain (+0.33), season_cos (+0.19)
+Signals that matter most: meteofrance_arpege_world_cape (+0.139), season_cos (+0.029), meteofrance_arpege_world_rain (+0.016), ecmwf_ifs025_rain (+0.013), gfs_seamless_instability (+0.010), rules (+0.010)
