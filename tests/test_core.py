@@ -367,3 +367,11 @@ def test_push_carries_both_languages(monkeypatch):
     n = send_push("Storm", "line", send=lambda sub, payload: sent.append(_json.loads(payload)),
                   fetch_signups=lambda s: [], spanish=("Tormenta", "línea " * 500))
     assert n == 1 and sent[0]["title_es"] == "Tormenta" and len(sent[0]["body_es"]) <= 1300
+def test_meteofrance_counts_only_for_the_day_ahead():
+    from datetime import datetime, timedelta, timezone
+    from stormwatch.ingredients import signals
+    now = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    stormy = {"weather_code": 95, "cape": 2000, "lifted_index": -3, "rain": 10, "precipitation": 10}
+    near, far = now + timedelta(hours=3), now + timedelta(hours=24)
+    sig = signals({"meteofrance_arpege_world": {near: stormy, far: stormy}}, CFG, now)
+    assert sig[near] == [] and sig[far] == ["meteofrance_arpege_world"]

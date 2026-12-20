@@ -6,7 +6,8 @@ from .geo import compass
 from .weather import max_gust, rain_3h
 
 LEVELS = ["clear", "watch", "warning", "imminent"]
-MODEL_NAMES = {"ecmwf_ifs025": "ECMWF", "gfs_seamless": "GFS", "icon_seamless": "ICON"}
+MODEL_NAMES = {"ecmwf_ifs025": "ECMWF", "gfs_seamless": "GFS", "icon_seamless": "ICON",
+               "meteofrance_arpege_world": "Météo-France"}
 PHASE_NAMES = {
     "strong_el_nino": "strong El Nino", "moderate_el_nino": "moderate El Nino",
     "weak_el_nino": "weak El Nino", "neutral": "neutral", "la_nina": "La Nina",

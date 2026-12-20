@@ -24,6 +24,9 @@ HIST_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 PREV_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 AIRPORT = {"station": "SUMU", "lat": -34.84, "lon": -56.03}
 MODELS = ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"]          # used by the live check
+# Used by the live check only for windows 12 h or more ahead. In the replay (2023-2026), adding Météo-France
+# ARPEGE raised day-before storm hits from 42% to 54% (false alarms 44% to 46%). Its archive had no short-range data.
+DAY1_MODELS = ["meteofrance_arpege_world"]
 # Free models we might add. The replay scores each alone and as a fourth voice next to MODELS.
 CANDIDATES = ["ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "meteofrance_arpege_world", "gem_global"]
 VARS = ["cape", "lifted_index", "precipitation", "weather_code"]

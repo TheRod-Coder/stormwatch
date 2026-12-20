@@ -137,7 +137,7 @@
   <div class="err" id="errors"></div>
 
   <footer>
-    <span data-es="Pronósticos y tiempo actual:">Forecasts and current weather:</span> <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON, CC BY 4.0).
+    <span data-es="Pronósticos y tiempo actual:">Forecasts and current weather:</span> <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON, Météo-France, CC BY 4.0).
     <span data-es="Rayos: NOAA GOES-19 GLM. Temporada: NOAA CPC.">Lightning: NOAA GOES-19 GLM. Season: NOAA CPC.</span>
     Radar: <a href="https://www.rainviewer.com/">RainViewer</a>. <span data-es="Aeropuertos: archivo METAR de la Universidad Estatal de Iowa.">Airports: Iowa State University METAR archive.</span>
     <span data-es="Alertas:">Warnings:</span> <a href="https://www.smn.gob.ar/">SMN Argentina</a> (CC BY 4.0). <span data-es="Todos los umbrales se siguen ajustando.">All thresholds are still being tuned.</span>
@@ -239,7 +239,7 @@ function drawChart(s) {
                  `Parte de ${f.runs} corridas del pronóstico que muestran tormenta en cada período de 3 horas.`);
   const ing = s.ingredients && s.ingredients.windows.find(w => w.models.length);
   if (ing) {
-    const names = { ecmwf_ifs025: "ECMWF", gfs_seamless: "GFS", icon_seamless: "ICON" };
+    const names = { ecmwf_ifs025: "ECMWF", gfs_seamless: "GFS", icon_seamless: "ICON", meteofrance_arpege_world: "Météo-France" };
     const at = when(ing.start);
     detail += say(` Storm ingredients: ${ing.models.map(m => names[m] || m).join(", ")} from ${at}.`,
                 ` Ingredientes de tormenta: ${ing.models.map(m => names[m] || m).join(", ")} desde el ${at}.`);

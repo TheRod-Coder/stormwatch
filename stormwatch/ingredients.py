@@ -1,4 +1,4 @@
-"""Storm ingredients from three forecast models, with the rule chosen by the replay test.
+"""Storm ingredients from forecast models (three, plus Météo-France for the day ahead), with the rule chosen by the replay test.
 
 Per 3-hour window, a model signals a storm when it forecasts thunder itself, or shows storm energy
 (CAPE) or instability (lifted index) together with enough rain. Each model provides different
@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from .replay import MODELS, VARS, rule_fires, windows_from_hourly
+from .replay import DAY1_MODELS, MODELS, VARS, rule_fires, windows_from_hourly
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -28,8 +28,10 @@ def signals(model_windows, cfg, now):
     all_windows = sorted({w for mw in model_windows.values() for w in mw})
     for w in all_windows:
         hours_ahead = (w - now).total_seconds() / 3600
-        rule = cfg.ingredients_short if hours_ahead < 12 else cfg.ingredients_day1
-        out[w] = sorted(m for m, mw in model_windows.items() if rule_fires(mw.get(w), rule))
+        short = hours_ahead < 12
+        rule = cfg.ingredients_short if short else cfg.ingredients_day1
+        out[w] = sorted(m for m, mw in model_windows.items()
+                        if not (short and m in DAY1_MODELS) and rule_fires(mw.get(w), rule))
     return out
 
 
@@ -37,7 +39,7 @@ def fetch_ingredients(cfg, session=None, now=None):
     s = session or requests.Session()
     now = now or datetime.now(timezone.utc)
     model_windows, failed = {}, []
-    for m in MODELS:
+    for m in MODELS + DAY1_MODELS:
         try:
             model_windows[m] = windows_from_hourly(fetch_model(cfg, m, s))
         except (requests.RequestException, KeyError, ValueError) as e:
