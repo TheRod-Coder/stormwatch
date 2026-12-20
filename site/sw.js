@@ -1,5 +1,6 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
-const CACHE = "stormwatch-v7";
+const CACHE = "stormwatch-v8";
+const PREFS = "stormwatch-prefs";          // the page stores the chosen language here
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
 
@@ -7,7 +8,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== PREFS).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
@@ -23,11 +24,23 @@ self.addEventListener("fetch", e => {
 });
 
 // Storm alerts. iPhone stops delivering if a push arrives without a notification, so always show one.
+// Alerts carry English and Spanish; show the language chosen in the app, else the phone's.
+async function language() {
+  try {
+    const r = await (await caches.open(PREFS)).match("lang");
+    if (r) return await r.text();
+  } catch {}
+  return (self.navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en";
+}
 self.addEventListener("push", e => {
   let msg = { title: "Stormwatch", body: "Storm outlook changed. Tap to open." };
   try { msg = { ...msg, ...e.data.json() }; } catch {}
-  e.waitUntil(self.registration.showNotification(msg.title, {
-    body: msg.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "stormwatch", renotify: true,
+  e.waitUntil(language().then(lang => {
+    const es = lang === "es" && msg.title_es;
+    return self.registration.showNotification(es ? msg.title_es : msg.title, {
+      body: es ? msg.body_es : msg.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+      tag: "stormwatch", renotify: true,
+    });
   }));
 });
 self.addEventListener("notificationclick", e => {
