@@ -33,7 +33,7 @@ jobs:
           v=$(curl -sS -H "$auth" https://api.cloudflare.com/client/v4/user/tokens/verify)
           a=$(curl -sS -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")
           w=$(curl -sS -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
-          echo "::notice title=Cloudflare check::token: $(jq -c '{ok:.success,status:.result.status,errors:.errors}' <<<"$v") | account: $(jq -c '{ok:.success,errors:.errors}' <<<"$a") | account id length: ${#CLOUDFLARE_ACCOUNT_ID} | token starts: ${CLOUDFLARE_API_TOKEN:0:5} | workers subdomain: $(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$w")"
+          echo "::notice title=Cloudflare check::token: $(jq -c '{ok:.success,status:.result.status,errors:.errors}' <<<"$v") | account: $(jq -c '{ok:.success,errors:.errors}' <<<"$a") | account id length: ${#CLOUDFLARE_ACCOUNT_ID} | token looks like a command: $(case "$CLOUDFLARE_API_TOKEN" in *" "*) echo yes;; *) echo no;; esac) | workers subdomain: $(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$w")"
       - name: Find or create the storage (KV namespace)
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
