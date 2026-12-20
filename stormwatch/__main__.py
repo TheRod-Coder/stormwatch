@@ -14,6 +14,7 @@ from .assess import assess, threshold_for
 from .config import Config
 from .forecast import fetch_forecast
 from .ingredients import fetch_ingredients
+from .predictor import live_chances
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
@@ -152,6 +153,7 @@ def main(argv=None):
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["lines_es"] = result_es["lines"]
+    status["predictor"] = safe("predictor", lambda: live_chances(ingredients, upstream, now, lightning=lightning), errors)
     status["satellite"] = satellite
     status["smn"] = smn
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),

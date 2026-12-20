@@ -153,7 +153,9 @@ def fetch_lightning(cfg, now=None, session=None):
     e_lat, e_lon, e_files = fetch_window(now - timedelta(minutes=e1), now - timedelta(minutes=e0), cfg, s)
     minutes_apart = (e0 + e1) / 2 - cfg.recent_minutes / 2
     storms = track(clusters(r_lat, r_lon, cfg), clusters(e_lat, e_lon, cfg), minutes_apart, cfg)
+    from .glm_history import per_file_counts         # same counting as the predictor's training data
     return {"as_of": now, "files": r_files + e_files, "recent_flashes": int(len(r_lat)), "storms": storms,
+            "per_file": per_file_counts(a_lat, a_lon, r_files, cfg),
             **strike_summary(a_lat, a_lon, age, cfg)}
 
 

@@ -49,6 +49,11 @@ def model_features(model, windows):
             f"{model}_thunder": 1.0 if code else 0.0}
 
 
+def lightning_features(per_file):
+    """per_file: satellite flashes per 20-second file, {"near": under 100 km, "mid": 100 to 400 km}."""
+    return {"lightning_near": math.log1p(per_file["near"]) / 4, "lightning_mid": math.log1p(per_file["mid"]) / 5}
+
+
 def features(horizon, t0, model_windows, thunder_hours=None, pressure_3h=None):
     """model_windows: {model: {window_start: window}}. thunder_hours: {station: set of hours with thunder}."""
     lo, hi = HORIZONS[horizon]
@@ -78,6 +83,27 @@ def probability(model, f):
 
 def load_model(path=MODEL_FILE):
     return json.loads(path.read_text()) if path.exists() else None
+
+
+def live_chances(ingredients, upstream, now, model=None, lightning=None):
+    """The predictor's chances from the live check's own data, or None before it has been trained."""
+    model = model or load_model()
+    if not model or not ingredients:
+        return None
+    stations = (upstream or {}).get("stations") or []
+    thunder = {x["station"]: {now - timedelta(minutes=x["thunder_minutes_ago"])}
+               for x in stations if x.get("thunder_minutes_ago") is not None}
+    home = next((x for x in stations if x["station"] == "SUMU"), {})
+    out = {}
+    for horizon, m in model["horizons"].items():
+        f = features(horizon, now, ingredients["raw"], thunder, home.get("pressure_3h"))
+        if horizon == "next12" and "lightning_near" in m["names"]:
+            if not lightning or "per_file" not in lightning:
+                continue                         # without lightning data this question can't be answered fairly
+            f.update(lightning_features(lightning["per_file"]))
+        p = probability(m, f)
+        out[horizon] = {"chance": round(p, 3), "alert_at": m["alert_cut"]}
+    return {"trained": model["trained"], **out}
 
 
 # ---------- training ----------
@@ -175,6 +201,19 @@ def _cfg():
     return Config()
 
 
+def add_lightning(rows, glm):
+    """Join the satellite lightning history (glm_history.py) onto the next-12-hours rows that have it."""
+    kept = []
+    for r in rows:
+        if r["horizon"] == "next12":
+            counts = glm.get(r["t0"])
+            if counts is None:
+                continue
+            r = {**r, **lightning_features({"near": counts[0], "mid": counts[1]})}
+        kept.append(r)
+    return kept
+
+
 def train_and_test(rows):
     model, report = {"trained": date.today().isoformat(), "horizons": {}}, {}
     for horizon in HORIZONS:
@@ -238,6 +277,9 @@ def main(argv=None):
         s.headers["User-Agent"] = "stormwatch-predictor"
         rows = build_rows(date.fromisoformat(args.start), date.fromisoformat(args.end), s)
         data.write_bytes(gzip.compress(json.dumps(rows).encode()))
+    glm_file = args.out / "glm_history.json.gz"
+    if glm_file.exists():
+        rows = add_lightning(rows, json.loads(gzip.decompress(glm_file.read_bytes())))
     model, report = train_and_test(rows)
     MODEL_FILE.write_text(json.dumps(model, indent=1))
     (args.out / "predictor.md").write_text(report_md(report))
