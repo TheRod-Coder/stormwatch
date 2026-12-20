@@ -47,6 +47,6 @@ def fetch_ingredients(cfg, session=None, now=None):
     if not model_windows:
         raise RuntimeError("no model data: " + "; ".join(failed))
     sig = signals(model_windows, cfg, now)
-    return {"models": sorted(model_windows), "failed": failed,
+    return {"models": sorted(model_windows), "failed": failed, "raw": model_windows,
             "windows": [{"start": w, "models": ms} for w, ms in sig.items()
                         if (w - now).total_seconds() > -3 * 3600]}

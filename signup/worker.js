@@ -5,6 +5,8 @@
 //   POST   /unsubscribe    from the web app only: forget it
 //   GET    /subscriptions  for the storm check only (needs LIST_TOKEN): every saved subscription
 //   DELETE /subscriptions  for the storm check only: drop one that the push service says is gone
+//   POST   /dog            from the web app only: "my dog is nervous now" (an anonymous phone id, no location)
+//   GET    /dog            for training only (needs LIST_TOKEN): every saved note
 
 const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/,
   /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
@@ -50,6 +52,34 @@ async function handle(request, env) {
       }
       await env.SUBS.put(key, JSON.stringify(sub));
       return reply({ ok: true });
+    }
+
+    if (url.pathname === "/dog" && request.method === "POST") {
+      if (request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return reply({ error: "not allowed" }, 403);
+      const { id } = await request.json().catch(() => ({}));
+      if (typeof id !== "string" || !/^[a-z0-9]{8,40}$/.test(id)) return reply({ error: "bad id" }, 400);
+      const phone = (await sha256("dog:" + id)).slice(0, 16);
+      if (await env.SUBS.get("doglast:" + phone) !== null) return reply({ ok: true, repeat: true });   // one per 10 min
+      const now = new Date().toISOString().slice(0, 16) + "Z";
+      await env.SUBS.put("doglast:" + phone, "1", { expirationTtl: 600 });
+      await env.SUBS.put(`dog:${phone}:${now}`, "", { expirationTtl: 3 * 365 * 86400 });
+      return reply({ ok: true });
+    }
+    if (url.pathname === "/dog" && request.method === "GET") {
+      const auth = request.headers.get("Authorization") || "";
+      if (!env.LIST_TOKEN || !(await sameText(auth, "Bearer " + env.LIST_TOKEN)))
+        return reply({ error: "not allowed" }, 401, {});
+      const notes = [];
+      let cursor;
+      do {
+        const page = await env.SUBS.list({ prefix: "dog:", cursor });
+        for (const k of page.keys) {
+          const m = k.name.match(/^dog:([^:]+):(.+)$/);
+          if (m) notes.push({ phone: m[1], t: m[2] });
+        }
+        cursor = page.list_complete ? undefined : page.cursor;
+      } while (cursor);
+      return reply(notes, 200, {});
     }
 
     if (url.pathname === "/subscriptions") {

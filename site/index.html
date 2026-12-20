@@ -90,6 +90,17 @@
       <div class="big" id="calm-main">–</div>
       <div class="muted" id="calm-detail"></div>
     </section>
+    <section id="dog" hidden>
+      <h2 data-es="Tu perro">Your dog</h2>
+      <div class="muted" data-es="Tocá cuando tu perro esté nervioso. Así Stormwatch aprende qué tiempo lo altera, a veces antes de los truenos.">Tap when your dog seems anxious. Stormwatch learns which weather sets them off, sometimes before any thunder.</div>
+      <button id="dog-btn" data-es="🐕 Está nervioso ahora">🐕 Nervous now</button>
+      <div class="muted" id="dog-note"></div>
+    </section>
+    <section id="own" hidden>
+      <h2 data-es="Pronóstico propio de Stormwatch">Stormwatch's own forecast</h2>
+      <div class="big" id="own-main">–</div>
+      <div class="muted" id="own-detail"></div>
+    </section>
     <section>
       <h2 data-es="Temporada">Season</h2>
       <div class="big" id="season-phase">–</div>
@@ -222,6 +233,7 @@ function render(s) {
   } else { $("season-phase").textContent = say("Unavailable", "Sin datos"); }
 
   drawThunder(s);
+  drawOwn(s);
   drawNow(s);
   drawChart(s);
   drawRainWind(s);
@@ -311,6 +323,20 @@ function drawThunder(s) {
   }
   if (up.length) bits.push(say("Thunder reported at ", "Truenos en ") + up.slice(0, 3).map(x => x.name).join(", ") + ".");
   el.innerHTML = bits.join(" ");
+}
+
+// Stormwatch's own predictor, trained on past storms at Carrasco (see results/predictor.md).
+function drawOwn(s) {
+  const p = s.predictor;
+  if (!p || !(p.next12 || p.tomorrow)) return;
+  $("own").hidden = false;
+  const pc = x => x ? `${Math.round(x.chance * 100)}%` : "–";
+  $("own-main").textContent = say(`${pc(p.next12)} next 12 h · ${pc(p.tomorrow)} tomorrow`,
+                                  `${pc(p.next12)} próximas 12 h · ${pc(p.tomorrow)} mañana`);
+  const high = [p.next12, p.tomorrow].some(x => x && x.chance >= x.alert_at);
+  $("own-detail").textContent = (high ? say("Above its storm alert level. ", "Por encima de su nivel de alerta. ") : "") +
+    say("Chance of thunder at Carrasco, learned from 2023 to 2026 storms. Tomorrow means 12 to 36 h from now.",
+        "Probabilidad de truenos en Carrasco, aprendida de las tormentas de 2023 a 2026. Mañana = de 12 a 36 h desde ahora.");
 }
 
 function drawNow(s) {
@@ -535,6 +561,37 @@ function drawSources(s) {
   tbody.innerHTML = "";
   rows.forEach(([k, v]) => { const tr = tbody.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = v; });
 }
+
+// ---- "My dog is nervous now": an anonymous note to the sign-up service, used to train the predictor.
+function dogCount() { return Number(localStorage.getItem("dogNotes") || 0); }
+function showDogNote(text) {
+  const n = dogCount();
+  $("dog-note").textContent = text || (n ? say(`${n} note${n > 1 ? "s" : ""} from this phone so far.`,
+                                               `${n} nota${n > 1 ? "s" : ""} desde este teléfono hasta ahora.`) : "");
+}
+function setupDog() {
+  if (!window.SIGNUP_URL) return;
+  $("dog").hidden = false;
+  showDogNote();
+  $("dog-btn").addEventListener("click", async () => {
+    let id = localStorage.getItem("dogId");
+    if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+               localStorage.setItem("dogId", id); }
+    $("dog-btn").disabled = true;
+    try {
+      const r = await fetch(window.SIGNUP_URL.replace(/\/$/, "") + "/dog", { method: "POST",
+        headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id }), cache: "no-store" });
+      const a = await r.json();
+      if (!r.ok) throw new Error(a.error || r.status);
+      if (!a.repeat) localStorage.setItem("dogNotes", dogCount() + 1);
+      showDogNote(a.repeat ? say("Already noted in the last 10 minutes. Thanks!", "Ya quedó anotado en los últimos 10 minutos. ¡Gracias!")
+                           : say("Noted. Thanks, this helps Stormwatch learn.", "Anotado. Gracias, esto ayuda a que Stormwatch aprenda."));
+    } catch (e) {
+      showDogNote(say("Could not save the note: ", "No se pudo guardar la nota: ") + e.message);
+    } finally { $("dog-btn").disabled = false; }
+  });
+}
+setupDog();
 
 async function load() {
   try {

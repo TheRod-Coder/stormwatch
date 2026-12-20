@@ -375,3 +375,29 @@ def test_meteofrance_counts_only_for_the_day_ahead():
     near, far = now + timedelta(hours=3), now + timedelta(hours=24)
     sig = signals({"meteofrance_arpege_world": {near: stormy, far: stormy}}, CFG, now)
     assert sig[near] == [] and sig[far] == ["meteofrance_arpege_world"]
+
+
+def test_predictor_features_and_live_chances():
+    from datetime import datetime, timedelta, timezone
+    from stormwatch import predictor as P
+    from stormwatch.glm_history import per_file_counts
+    now = datetime(2026, 12, 20, 3, tzinfo=timezone.utc)
+    stormy = {"cape": 2000.0, "lifted_index": -4.0, "precipitation": 8.0, "weather_code": 95}
+    raw = {m: {P.window_of(now + timedelta(hours=h)): stormy for h in range(0, 48, 3)}
+           for m in P.MODELS + P.DAY1_MODELS}
+    f = P.features("next12", now, raw, {"SAEZ": {now - timedelta(minutes=30)}}, -4.0)
+    assert f["ecmwf_ifs025_thunder"] == 1 and f["thunder_near_upstream"] == 0.5 and f["pressure_fall"] > 1
+    assert "thunder_home" not in P.features("tomorrow", now, raw)
+    names = list(f) + ["lightning_near", "lightning_mid"]
+    model = {"trained": "t", "horizons": {
+        "next12": {"names": names, "mean": [0] * len(names), "std": [1] * len(names),
+                   "weights": [0.1] * len(names), "bias": -3, "alert_cut": 0.3},
+        "tomorrow": {"names": ["gfs_seamless_thunder"], "mean": [0], "std": [1], "weights": [2], "bias": -1,
+                     "alert_cut": 0.3}}}
+    up = {"stations": [{"station": "SUMU", "thunder_minutes_ago": None, "pressure_3h": -1.0}]}
+    no_light = P.live_chances({"raw": raw}, up, now, model=model)
+    assert "next12" not in no_light and no_light["tomorrow"]["chance"] > 0.7
+    counts = per_file_counts([-34.8, -33.0], [-56.1, -58.5], 2, CFG)
+    assert counts == {"near": 0.5, "mid": 0.5}
+    both = P.live_chances({"raw": raw}, up, now, model=model, lightning={"per_file": counts})
+    assert 0 < both["next12"]["chance"] < 1
