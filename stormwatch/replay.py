@@ -25,8 +25,7 @@ PREV_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 AIRPORT = {"station": "SUMU", "lat": -34.84, "lon": -56.03}
 MODELS = ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"]          # used by the live check
 # Free models we might add. The replay scores each alone and as a fourth voice next to MODELS.
-CANDIDATES = ["ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "meteofrance_arpege_world",
-              "gem_global", "jma_seamless", "cma_grapes_global", "bom_access_global"]
+CANDIDATES = ["ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "meteofrance_arpege_world", "gem_global"]
 VARS = ["cape", "lifted_index", "precipitation", "weather_code"]
 WINDOW_H = 3
 
@@ -302,7 +301,7 @@ def main(argv=None):
         for m in MODELS + (CANDIDATES if args.candidates else []):
             try:
                 model_windows[m] = windows_from_hourly(fetch_model(m, lead, start, end, s))
-                print(f"{lead} {m}: {len(model_windows[m])} windows")
+                print(f"{lead} {m}: {len(model_windows[m])} windows", flush=True)
             except requests.RequestException as e:
                 print(f"{lead} {m}: failed ({e})")
         live = {m: w for m, w in model_windows.items() if m in MODELS}
