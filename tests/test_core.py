@@ -324,3 +324,23 @@ def test_strike_summary():
     assert out["strike_count"] == 3 and out["strikes"][0][2] == 1.0          # newest first
     assert out["nearest_strike"]["minutes_ago"] == 3 and out["nearest_strike"]["km"] < 10
     assert strike_summary(np.empty(0), np.empty(0), np.empty(0), CFG)["nearest_strike"] is None
+
+
+def test_send_push_to_signed_up_phones(monkeypatch):
+    from stormwatch.push import list_token, send_push
+    monkeypatch.setenv("PUSH_SECRET", "s")
+    monkeypatch.setenv("PUSH_SUBSCRIPTIONS", '{"endpoint": "mine"}')
+    dropped, seen = [], []
+
+    class Gone(Exception):
+        response = type("R", (), {"status_code": 410})()
+
+    def send(sub, payload):
+        seen.append(sub["endpoint"])
+        if sub["endpoint"] == "old":
+            raise Gone()
+
+    signups = lambda secret: [{"endpoint": "mine"}, {"endpoint": "friend"}, {"endpoint": "old"}]
+    n = send_push("t", "b", send=send, fetch_signups=signups, drop=lambda s, e: dropped.append(e))
+    assert n == 2 and seen == ["mine", "friend", "old"] and dropped == ["old"]   # no duplicate, gone one dropped
+    assert list_token("s") == list_token("s") != list_token("t")

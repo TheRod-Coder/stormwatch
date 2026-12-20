@@ -72,7 +72,8 @@ def send_test_alert():
     wa = safe("whatsapp", lambda: send_whatsapp(
         "*Stormwatch test*\nWhatsApp alerts are working. You'll get a message when a storm is on its way."), errors)
     phones = safe("push", lambda: send_push(
-        "Stormwatch test", "Phone alerts are working. You'll get one when a storm is on its way."), errors)
+        "Stormwatch test", "Phone alerts are working. You'll get one when a storm is on its way.",
+        fetch_signups=lambda secret: []), errors)   # tests go to your own phones only, never to sign-ups
     print("WhatsApp test sent." if wa else "WhatsApp test NOT sent: add CALLMEBOT_PHONE and CALLMEBOT_APIKEY secrets.")
     print(f"Phone test sent to {phones} phone(s)." if phones else
           "Phone test NOT sent: add PUSH_SECRET and PUSH_SUBSCRIPTIONS secrets.")

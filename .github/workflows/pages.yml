@@ -3,7 +3,7 @@ name: Web page
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", ".github/workflows/pages.yml", "signup/**"]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Point the page at the live outlook
-        run: echo "window.STATUS_URL = \"https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/status.json\";" > site/config.js
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "window.STATUS_URL = \"https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/status.json\";" > site/config.js
+          echo "window.SIGNUP_URL = \"$(scripts/signup_url.sh)\";" >> site/config.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

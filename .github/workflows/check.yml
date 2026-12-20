@@ -47,6 +47,13 @@ jobs:
           mkdir -p out
           git show origin/data:log.jsonl > out/log.jsonl 2>/dev/null || true
 
+      - name: Find the sign-up service (when Cloudflare is set up)
+        if: ${{ !inputs.test_alert }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "SIGNUP_URL=$(scripts/signup_url.sh)" >> "$GITHUB_ENV"
+
       - name: Check the weather and send alerts
         if: ${{ !inputs.test_alert }}
         env:

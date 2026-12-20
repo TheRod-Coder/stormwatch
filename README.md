@@ -101,3 +101,22 @@ It needs Open-Meteo's archive APIs and Iowa State's METAR archive.
   activity (it emails first; one click turns them back on).
 
 Data: NOAA CPC, NOAA GOES-19 GLM (AWS Open Data), Open-Meteo (CC BY 4.0, non-commercial free tier).
+
+
+## Letting other people sign up for alerts (free)
+
+The sign-up service in `signup/` runs on Cloudflare Workers (free plan). Once it's live, anyone who opens
+the app and taps **Enable storm alerts** is signed up: no codes to copy. The storm check sends each alert
+to your own phones (PUSH_SUBSCRIPTIONS) plus everyone signed up, and forgets phones that turned alerts off.
+Test alerts only go to your own phones.
+
+One-time setup:
+1. Create a free account at dash.cloudflare.com and open **Workers & Pages** once, so it picks your
+   `workers.dev` subdomain.
+2. Create an API token: My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**.
+3. Add two repository secrets: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`
+   (shown on the Workers & Pages overview).
+4. Run the **Sign-up service** workflow, then the **Web page** workflow (Actions tab → Run workflow).
+
+The service only accepts sign-ups from the Stormwatch page, only real push addresses (Apple, Google,
+Mozilla, Microsoft), and at most 2000 phones. It stores nothing but each phone's push address.
