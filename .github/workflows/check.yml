@@ -46,6 +46,7 @@ jobs:
           git fetch --depth=1 origin data 2>/dev/null && git show origin/data:state.json > state.json || echo '{}' > state.json
           mkdir -p out
           git show origin/data:log.jsonl > out/log.jsonl 2>/dev/null || true
+          git show origin/data:status.json > previous.json 2>/dev/null || echo '{}' > previous.json
 
       - name: Find the sign-up service (when Cloudflare is set up)
         if: ${{ !inputs.test_alert }}
@@ -65,7 +66,7 @@ jobs:
           PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
         run: |
           mkdir -p out
-          python -m stormwatch --out out/status.json --state state.json --log out/log.jsonl --notify
+          python -m stormwatch --out out/status.json --state state.json --log out/log.jsonl --previous previous.json --notify
           cp state.json out/state.json
 
       - name: Publish the outlook for the web page

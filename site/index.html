@@ -60,6 +60,7 @@
   footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
   footer a { color: var(--muted); }
   footer .lang { margin-top: 10px; }
+  .where { margin-top: 8px; }
   button.link { background: none; color: var(--bar); padding: 0; margin: 0; font-weight: 500; text-decoration: underline; }
 </style>
 </head>
@@ -83,9 +84,10 @@
 
   <div class="grid">
     <section>
-      <h2 data-es="Ahora en casa">Now at home</h2>
+      <h2 id="now-title" data-es="Ahora en casa">Now at home</h2>
       <div class="big" id="now-main">–</div>
       <div class="muted" id="now-detail"></div>
+      <div class="muted where"><button class="link" id="loc-btn"></button> <span id="loc-note"></span></div>
     </section>
     <section>
       <h2 data-es="Rato de calma para pasear">Calm spell for a walk</h2>
@@ -235,6 +237,7 @@ function render(s) {
                     `Temporada normal. Las alertas empiezan con el ${pc}% de las corridas.`));
   } else { $("season-phase").textContent = say("Unavailable", "Sin datos"); }
 
+  $("now-title").textContent = s.here ? say("Now where you are", "Ahora donde estás") : say("Now at home", "Ahora en casa");
   drawThunder(s);
   drawOwn(s);
   drawNow(s);
@@ -243,7 +246,9 @@ function render(s) {
   drawPressure(s);
   drawStorms(s);
   drawSources(s);
-  $("errors").textContent = (s.errors || []).length ? say("Some data could not be loaded: ", "No se pudieron cargar algunos datos: ") + s.errors.join("; ") : "";
+  // A source that failed this time but has recent data from an earlier check is not worth a warning.
+  const missing = (s.errors || []).filter(e => !s[e.split(":")[0]]);
+  $("errors").textContent = missing.length ? say("Some data could not be loaded: ", "No se pudieron cargar algunos datos: ") + missing.join("; ") : "";
 }
 
 function drawChart(s) {
@@ -314,7 +319,7 @@ function drawThunder(s) {
   else if (!l.nearest_strike) bits.push(say(`No lightning within ${s.area.radius_km} km in the last 30 minutes.`,
                                           `No hubo rayos a menos de ${s.area.radius_km} km en los últimos 30 minutos.`));
   else {
-    const n = l.nearest_strike, coming = (l.storms || []).filter(x => x.eta_hours != null)
+    const n = (s.here && nearestTo(s.here, l.strikes)) || l.nearest_strike, coming = (l.storms || []).filter(x => x.eta_hours != null)
       .sort((a, b) => a.eta_hours - b.eta_hours)[0];
     bits.push(ES
       ? `<b>⚡ Rayo a ${n.km} km al ${dir(n.direction)}</b>, ${n.minutes_ago < 1 ? "recién" : "hace " + n.minutes_ago + " min"}` +
@@ -356,7 +361,8 @@ function drawNow(s) {
   if (up && up.wind_kt != null) parts.push(say(`Carrasco airport reports ${Math.round(up.wind_kt * 1.852)} km/h`,
       `el aeropuerto de Carrasco marca ${Math.round(up.wind_kt * 1.852)} km/h`) +
     (up.wind_dir ? say(` from the ${compass(up.wind_dir)}`, ` del ${compass(up.wind_dir)}`) : ""));
-  $("now-detail").textContent = parts.join(", ") + ".";
+  $("now-detail").textContent = parts.join(", ") + "." +
+    (w.from ? say(` (From ${when(w.from)}; the newest update didn't load.)`, ` (Del ${when(w.from)}; la última actualización no cargó.)`) : "");
   if (n.wind_dir != null) $("now-detail").insertAdjacentHTML("afterbegin", arrow(n.wind_dir) + " ");
 
   const c = w.calm;
@@ -471,6 +477,8 @@ function drawStorms(s) {
       .bindTooltip(say(`${x.name}: thunder ${x.thunder_minutes_ago} min ago`, `${x.name}: truenos hace ${x.thunder_minutes_ago} min`)).addTo(layer));
   L.circleMarker([s.area.lat, s.area.lon], { radius: 6, color: "#fff", fillColor: "#58a6ff", fillOpacity: 1 })
     .bindTooltip("Montevideo").addTo(layer);
+  if (s.here) L.circleMarker([s.here.lat, s.here.lon], { radius: 6, color: "#fff", fillColor: "#3fb950", fillOpacity: 1 })
+    .bindTooltip(say("You", "Vos")).addTo(layer);
   if (!l) { $("storm-summary").textContent = say("Unavailable", "Sin datos"); return; }
   const storms = l.storms || [];
   const coming = storms.filter(x => x.eta_hours != null).sort((a, b) => a.eta_hours - b.eta_hours);
@@ -598,11 +606,92 @@ function setupDog() {
 }
 setupDog();
 
+// ---- The phone's own location (opt-in). It stays on the phone: only Open-Meteo sees it, rounded to about 1 km,
+// to fetch the weather right there. Storm alerts are still worked out for the Montevideo area.
+function myLoc() { try { return JSON.parse(localStorage.getItem("myLoc")); } catch { return null; } }
+function showLocButton() {
+  const on = !!myLoc();
+  $("loc-btn").textContent = on ? say("Use Montevideo instead", "Usar Montevideo") : say("📍 Use my location", "📍 Usar mi ubicación");
+  $("loc-note").textContent = "";
+}
+$("loc-btn").addEventListener("click", () => {
+  if (myLoc()) { localStorage.removeItem("myLoc"); showLocButton(); load(); return; }
+  if (!navigator.geolocation) { $("loc-note").textContent = say("This browser can't share its location.", "Este navegador no puede compartir la ubicación."); return; }
+  $("loc-note").textContent = say("Finding you…", "Buscando tu ubicación…");
+  navigator.geolocation.getCurrentPosition(p => {
+    localStorage.setItem("myLoc", JSON.stringify({ lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2) }));
+    showLocButton(); load();
+  }, e => {
+    $("loc-note").textContent = e.code === 1
+      ? say("Location is blocked. Allow it in Settings → Privacy → Location Services.", "La ubicación está bloqueada. Permitila en Configuración → Privacidad → Localización.")
+      : say("Could not find your location.", "No se pudo encontrar tu ubicación.");
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+});
+showLocButton();
+
+function km(a, b) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+function nearestTo(here, strikes) {
+  if (!strikes || !strikes.length) return null;
+  let best = null;
+  for (const [la, lo, age] of strikes) {
+    const d = km(here, { lat: la, lon: lo });
+    if (!best || d < best.d) best = { d, la, lo, age };
+  }
+  const r = Math.PI / 180, y = Math.sin((best.lo - here.lon) * r) * Math.cos(best.la * r);
+  const x = Math.cos(here.lat * r) * Math.sin(best.la * r) - Math.sin(here.lat * r) * Math.cos(best.la * r) * Math.cos((best.lo - here.lon) * r);
+  const bearing = (Math.atan2(y, x) / r + 360) % 360;
+  return { km: Math.round(best.d), direction: COMPASS[Math.floor(((bearing + 22.5) % 360) / 45)], minutes_ago: Math.round(best.age) };
+}
+
+// Same calm rules as the storm check: almost no rain, rain unlikely, gusts under 40 km/h, no thunder, 3 h or more.
+function calmFrom(hours) {
+  const ok = h => (h.rain_mm || 0) < 0.2 && (h.rain_prob ?? 0) < 40 && (h.gust_kmh || 0) < 40 && (h.code || 0) < 95;
+  const now = Date.now(), up = hours.filter(h => new Date(h.t).getTime() + 3600000 > now);
+  const runs = [];
+  let start = null;
+  up.forEach((h, i) => {
+    if (ok(h) && start == null) start = i;
+    if (start != null && (!ok(h) || i === up.length - 1)) {
+      const endI = ok(h) ? i + 1 : i;
+      runs.push({ s: start, e: endI, open: ok(h) && i === up.length - 1 }); start = null;
+    }
+  });
+  const t = i => up[i] ? up[i].t : new Date(new Date(up[up.length - 1].t).getTime() + 3600000).toISOString();
+  if (runs.length && runs[0].s === 0) return { now: true, until: t(runs[0].e), open_ended: runs[0].open };
+  const next = runs.find(r => r.e - r.s >= 3);
+  return next ? { now: false, next_start: t(next.s), next_end: t(next.e), open_ended: next.open } : { now: false };
+}
+
+async function localWeather(loc) {
+  const vars = "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m";
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&timezone=UTC&wind_speed_unit=kmh` +
+    `&current=${vars}&hourly=precipitation,precipitation_probability,weather_code,wind_gusts_10m&forecast_hours=49`;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const j = await (await fetch(url, { signal: ctl.signal })).json();
+    const c = j.current, h = j.hourly;
+    const hours = h.time.map((t, i) => ({ t: t + "Z", rain_mm: h.precipitation[i], rain_prob: h.precipitation_probability[i],
+      code: h.weather_code[i], gust_kmh: h.wind_gusts_10m[i] }));
+    return { now: { temp: c.temperature_2m, feels_like: c.apparent_temperature, humidity: c.relative_humidity_2m, code: c.weather_code,
+      wind_kmh: c.wind_speed_10m, gust_kmh: c.wind_gusts_10m, wind_dir: c.wind_direction_10m }, hours, calm: calmFrom(hours) };
+  } finally { clearTimeout(timer); }
+}
+
 async function load() {
   try {
     const r = await fetch(window.STATUS_URL + (window.STATUS_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
     if (!r.ok) throw new Error(r.status);
-    render(await r.json());
+    const s = await r.json();
+    const loc = myLoc();
+    if (loc) {
+      try { s.weather = await localWeather(loc); s.here = loc; }
+      catch { $("loc-note").textContent = say("Weather for your location didn't load; showing Montevideo.", "No cargó el tiempo de tu ubicación; se muestra Montevideo."); }
+    }
+    render(s);
   } catch (e) {
     $("updated").textContent = say("Could not load the outlook (", "No se pudo cargar el pronóstico (") + e.message + say("). Retrying…", "). Reintentando…");
   }

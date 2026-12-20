@@ -85,6 +85,29 @@ def send_test_alert():
     return 0 if (wa or phones) and not errors else 1
 
 
+STALE_OK = {"weather": 3, "season": 72, "smn": 1, "satellite": 1}     # hours an older copy may stand in
+
+
+def fill_from_previous(status, path, now):
+    """When a slow source times out, show its last good data (if recent) instead of an empty card.
+    Lightning and alerts are never filled in: they must be live."""
+    try:
+        prev = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return
+    for key, hours in STALE_OK.items():
+        old = prev.get(key)
+        if status.get(key) or not old:
+            continue
+        since = datetime.fromisoformat(old.get("from") or prev["generated_at"])
+        if now - since > timedelta(hours=hours):
+            continue
+        status[key] = {**old, "from": since.isoformat()}
+        if key == "weather":
+            status[key]["hours"] = [h for h in old.get("hours", [])
+                                    if datetime.fromisoformat(h["t"]) + timedelta(hours=1) > now]
+
+
 def append_log(path, status, now, keep_days=120):
     """One row per run, to compare sources later."""
     storms = (status.get("lightning") or {}).get("storms") or []
@@ -120,6 +143,7 @@ def main(argv=None):
     ap.add_argument("--state", type=Path, help="alert memory between runs (read and written)")
     ap.add_argument("--notify", action="store_true", help="send WhatsApp and phone alerts when the level changes")
     ap.add_argument("--log", type=Path, help="append one comparison row per run (kept for 120 days)")
+    ap.add_argument("--previous", type=Path, help="the last published outlook, to fill in a source that failed")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--test-alert", action="store_true", help="send one test alert (WhatsApp and phone) and stop")
     args = ap.parse_args(argv)
@@ -165,6 +189,8 @@ def main(argv=None):
     status["weather"] = None if not weather else {
         "now": weather["now"], "calm": weather["calm"],
         "hours": [h for h in weather["hours"] if h["t"] + timedelta(hours=1) > now]}
+    if args.previous:
+        fill_from_previous(status, args.previous, now)
 
     if args.log:
         append_log(args.log, status, now)

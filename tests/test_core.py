@@ -401,3 +401,24 @@ def test_predictor_features_and_live_chances():
     assert counts == {"near": 0.5, "mid": 0.5}
     both = P.live_chances({"raw": raw}, up, now, model=model, lightning={"per_file": counts})
     assert 0 < both["next12"]["chance"] < 1
+
+
+def test_fill_from_previous(tmp_path):
+    import json as _json
+    from datetime import datetime, timedelta, timezone
+    from stormwatch.__main__ import fill_from_previous
+    now = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+    hours = [{"t": (now + timedelta(hours=h)).isoformat(), "rain_mm": 0} for h in (-3, 0, 2)]
+    prev = {"generated_at": (now - timedelta(hours=1)).isoformat(), "weather": {"now": {"temp": 20}, "hours": hours},
+            "lightning": {"strikes": [1]}}
+    path = tmp_path / "prev.json"
+    path.write_text(_json.dumps(prev))
+    status = {"weather": None, "lightning": None}
+    fill_from_previous(status, path, now)
+    assert status["weather"]["from"] == prev["generated_at"] and len(status["weather"]["hours"]) == 2
+    assert status["lightning"] is None                       # never filled in
+    old = {**prev, "generated_at": (now - timedelta(hours=5)).isoformat()}
+    path.write_text(_json.dumps(old))
+    status = {"weather": None}
+    fill_from_previous(status, path, now)
+    assert status["weather"] is None                          # too old to stand in
