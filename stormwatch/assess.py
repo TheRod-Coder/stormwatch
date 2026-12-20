@@ -12,6 +12,29 @@ PHASE_NAMES = {
     "weak_el_nino": "weak El Nino", "neutral": "neutral", "la_nina": "La Nina",
 }
 
+SPANISH_PHASES = {
+    "strong_el_nino": "El Niño fuerte", "moderate_el_nino": "El Niño moderado",
+    "weak_el_nino": "El Niño débil", "neutral": "neutral", "la_nina": "La Niña",
+}
+SPANISH_DIRECTIONS = {
+    "north": "norte", "northeast": "noreste", "east": "este", "southeast": "sureste",
+    "south": "sur", "southwest": "suroeste", "west": "oeste", "northwest": "noroeste",
+}
+SPANISH_COLORS = {"red": "roja", "orange": "naranja", "yellow": "amarilla"}
+SPANISH_DAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+
+
+def day_time(t, lang="en"):
+    """Short local day and time, like "Sat 14:00" or "sáb 14:00"."""
+    day = SPANISH_DAYS[t.weekday()] if lang == "es" else t.strftime("%a")
+    return f"{day} {t:%H:%M}"
+
+
+def decimal(x, es):
+    """Spanish writes 1,5 where English writes 1.5."""
+    text = f"{x:.1f}" if isinstance(x, float) else str(x)
+    return text.replace(".", ",") if es else text
+
 
 def threshold_for(season, cfg):
     if not season:
@@ -20,17 +43,30 @@ def threshold_for(season, cfg):
 
 
 def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, upstream=None,
-           satellite=None, smn=None, weather=None):
+           satellite=None, smn=None, weather=None, lang="en"):
+    """lang "es" writes the same lines in Spanish (Río de la Plata usage). The level never depends on it."""
+    es = lang == "es"
+    tr = lambda en, sp: sp if es else en
+    tz = ZoneInfo(cfg.timezone)
+    local = lambda t: t if t.tzinfo is None else t.astimezone(tz)    # ensemble times are already local
+    when = lambda t: day_time(local(t), lang)
+    dirn = lambda d: SPANISH_DIRECTIONS.get(d, d) if es else d
+    pct = lambda x: f"{x:.0%}"
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     thr = threshold_for(season, cfg)
 
     if season:
         elevated = season["phase"].endswith("el_nino") and season["phase"] != "weak_el_nino"
-        lines.append(f"Season: {PHASE_NAMES[season['phase']]} (index {season['index']:+.2f}, {season['period']}). "
-                     f"Storm season risk {'elevated' if elevated else 'normal'}; warning at {thr:.0%} of runs.")
+        phase = (SPANISH_PHASES if es else PHASE_NAMES)[season["phase"]]
+        lines.append(tr(
+            f"Season: {phase} (index {season['index']:+.2f}, {season['period']}). "
+            f"Storm season risk {'elevated' if elevated else 'normal'}; warning at {thr:.0%} of runs.",
+            f"Temporada: {phase} (índice {season['index']:+.2f}, {season['period']}). "
+            f"Riesgo de tormentas {'elevado' if elevated else 'normal'}; aviso con {pct(thr)} de las corridas."))
     else:
-        lines.append("Season: El Nino data unavailable; using the normal threshold.")
+        lines.append(tr("Season: El Nino data unavailable; using the normal threshold.",
+                        "Temporada: sin datos de El Niño; se usa el umbral normal."))
 
     if forecast:
         windows = forecast["windows"]
@@ -39,13 +75,19 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         if first_hit:
             hours_ahead = (first_hit["start"] - windows[0]["start"]).total_seconds() / 3600
             level = raise_to("warning" if hours_ahead <= 12 else "watch")
-            lines.append(f"Next 48 h: {first_hit['probability']:.0%} of {forecast['runs']} runs show storms "
-                         f"{first_hit['start']:%a %H:%M} to {first_hit['end']:%H:%M}.")
+            lines.append(tr(
+                f"Next 48 h: {first_hit['probability']:.0%} of {forecast['runs']} runs show storms "
+                f"{when(first_hit['start'])} to {local(first_hit['end']):%H:%M}.",
+                f"Próximas 48 h: {pct(first_hit['probability'])} de {forecast['runs']} corridas muestran tormentas "
+                f"el {when(first_hit['start'])} a {local(first_hit['end']):%H:%M}."))
         elif top:
-            lines.append(f"Next 48 h: no window reaches {thr:.0%}. Highest is {top['probability']:.0%} "
-                         f"({top['start']:%a %H:%M}).")
+            lines.append(tr(
+                f"Next 48 h: no window reaches {thr:.0%}. Highest is {top['probability']:.0%} "
+                f"({when(top['start'])}).",
+                f"Próximas 48 h: ningún período llega a {pct(thr)}. El más alto es {pct(top['probability'])} "
+                f"({when(top['start'])})."))
     else:
-        lines.append("Next 48 h: forecast data unavailable.")
+        lines.append(tr("Next 48 h: forecast data unavailable.", "Próximas 48 h: sin datos de pronóstico."))
 
     if ingredients:
         hits = [w for w in ingredients["windows"] if w["models"]]
@@ -53,32 +95,43 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
             first = hits[0]
             hours_ahead = (first["start"] - datetime.now(timezone.utc)).total_seconds() / 3600
             level = raise_to("warning" if hours_ahead < 12 else "watch")
-            local = first["start"].astimezone(ZoneInfo(cfg.timezone))
-            lines.append(f"Storm ingredients: {', '.join(MODEL_NAMES.get(m, m) for m in first['models'])} "
-                         f"{'signals' if len(first['models']) == 1 else 'signal'} a storm from {local:%a %H:%M}.")
+            names = ", ".join(MODEL_NAMES.get(m, m) for m in first["models"])
+            one = len(first["models"]) == 1
+            lines.append(tr(
+                f"Storm ingredients: {names} {'signals' if one else 'signal'} a storm from {when(first['start'])}.",
+                f"Ingredientes de tormenta: {names} {'marca' if one else 'marcan'} tormenta desde el "
+                f"{when(first['start'])}."))
         else:
-            lines.append("Storm ingredients: no model signals a storm in the next 48 h.")
+            lines.append(tr("Storm ingredients: no model signals a storm in the next 48 h.",
+                            "Ingredientes de tormenta: ningún modelo marca tormenta en las próximas 48 h."))
 
     if lightning:
         storms = lightning["storms"]
         if not storms:
-            lines.append(f"Storms on their way: no lightning within {cfg.watch_radius_km:.0f} km.")
+            lines.append(tr(f"Storms on their way: no lightning within {cfg.watch_radius_km:.0f} km.",
+                            f"Tormentas en camino: no hay rayos a menos de {cfg.watch_radius_km:.0f} km."))
         for s in storms[:3]:
-            where = f"{s['nearest_km']:.0f} km {compass(s['direction'])}"
+            where = f"{s['nearest_km']:.0f} km {tr('', 'al ')}{dirn(compass(s['direction']))}"
             if s["nearest_km"] <= cfg.overhead_km:
                 level = raise_to("imminent")
-                lines.append(f"Lightning overhead or very close ({where}, {s['flashes']} flashes in "
-                             f"{cfg.recent_minutes} min).")
+                lines.append(tr(
+                    f"Lightning overhead or very close ({where}, {s['flashes']} flashes in {cfg.recent_minutes} min).",
+                    f"Rayos encima o muy cerca ({where}, {s['flashes']} rayos en {cfg.recent_minutes} min)."))
             elif s["eta_hours"] is not None:
                 eta = s["eta_hours"]
                 level = raise_to("imminent" if eta <= 1 else "warning" if eta <= 8 else level)
-                lines.append(f"Storm {where}, approaching at about {s['closing_kmh']:.0f} km/h, "
-                             f"arrival in about {eta:.1f} h.")
+                lines.append(tr(
+                    f"Storm {where}, approaching at about {s['closing_kmh']:.0f} km/h, arrival in about {eta:.1f} h.",
+                    f"Tormenta a {where}, se acerca a unos {s['closing_kmh']:.0f} km/h, llegaría en unas "
+                    f"{decimal(eta, es)} h."))
             else:
-                moving = "moving away or sideways" if s["speed_kmh"] is not None else "motion unknown yet"
-                lines.append(f"Storm {where}, {moving}.")
+                known = s["speed_kmh"] is not None
+                lines.append(tr(
+                    f"Storm {where}, {'moving away or sideways' if known else 'motion unknown yet'}.",
+                    f"Tormenta a {where}, {'se aleja o pasa de costado' if known else 'todavía sin rumbo claro'}."))
     else:
-        lines.append("Storms on their way: lightning data unavailable.")
+        lines.append(tr("Storms on their way: lightning data unavailable.",
+                        "Tormentas en camino: sin datos de rayos."))
 
     if upstream:
         stations = upstream["stations"]
@@ -86,76 +139,107 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                   and x["distance_km"] <= cfg.upstream_max_km and x["station"] != "SUMU"]
         home = next((x for x in stations if x["station"] == "SUMU"), None)
         likely = [x for x in stormy if cfg.upstream_odds.get(x["station"], 0) >= cfg.upstream_min_odds]
+        place = lambda x: f"{x['name']} ({x['distance_km']} km {tr('', 'al ')}{dirn(x['direction'])})"
         if likely:
             level = raise_to("watch")
             x = max(likely, key=lambda x: cfg.upstream_odds[x["station"]])
             odds = cfg.upstream_odds[x["station"]]
-            lines.append(f"Upstream: thunder at {x['name']} ({x['distance_km']} km {x['direction']}) "
-                         f"{x['thunder_minutes_ago']} min ago. In past years, {odds:.0%} of storms there "
-                         f"reached Montevideo within 12 h.")
+            lines.append(tr(
+                f"Upstream: thunder at {place(x)} {x['thunder_minutes_ago']} min ago. In past years, {odds:.0%} "
+                f"of storms there reached Montevideo within 12 h.",
+                f"Aeropuertos de la región: truenos en {place(x)} hace {x['thunder_minutes_ago']} min. En años anteriores, "
+                f"el {pct(odds)} de las tormentas de ahí llegó a Montevideo en menos de 12 h."))
         others = [x for x in stormy if x not in likely]
         if others:
-            lines.append("Thunder also at " + ", ".join(f"{x['name']} ({x['distance_km']} km {x['direction']})"
-                                                       for x in others[:3]) + ", which rarely reaches Montevideo.")
+            listed = ", ".join(place(x) for x in others[:3])
+            lines.append(tr(f"Thunder also at {listed}, which rarely reaches Montevideo.",
+                            f"También truenos en {listed}, que rara vez llegan a Montevideo."))
         if home and ((home["pressure_1h"] is not None and home["pressure_1h"] <= cfg.pressure_drop_1h)
                      or (home["pressure_3h"] is not None and home["pressure_3h"] <= cfg.pressure_drop_3h)):
             level = raise_to("watch")
-            lines.append(f"Pressure at Carrasco is falling fast ({home['pressure_1h']} hPa in 1 h, "
-                         f"{home['pressure_3h']} hPa in 3 h).")
+            lines.append(tr(
+                f"Pressure at Carrasco is falling fast ({home['pressure_1h']} hPa in 1 h, "
+                f"{home['pressure_3h']} hPa in 3 h).",
+                f"La presión en Carrasco baja rápido ({decimal(home['pressure_1h'], es)} hPa en 1 h, "
+                f"{decimal(home['pressure_3h'], es)} hPa en 3 h)."))
         gusty = [x for x in stations if x["max_gust_kt"] and x["max_gust_kt"] >= cfg.gust_kt
                  and x["distance_km"] <= cfg.upstream_max_km]
         if gusty:
             g = max(gusty, key=lambda x: x["max_gust_kt"])
-            lines.append(f"Strong gusts at {g['name']}: {g['max_gust_kt'] * 1.852:.0f} km/h.")
+            lines.append(tr(f"Strong gusts at {g['name']}: {g['max_gust_kt'] * 1.852:.0f} km/h.",
+                            f"Rachas fuertes en {g['name']}: {g['max_gust_kt'] * 1.852:.0f} km/h."))
         if not stormy and not gusty:
-            lines.append("Upstream airports: no thunder or strong gusts reported.")
+            lines.append(tr("Upstream airports: no thunder or strong gusts reported.",
+                            "Aeropuertos de la región: sin truenos ni rachas fuertes."))
 
     if satellite:
         near = [x for x in satellite["storms"] if x["distance_km"] <= cfg.satellite_near_km]
         if near:
             first = near[0]
             level = raise_to("watch")
-            lines.append(f"Satellite: storm clouds building {first['distance_km']} km {first['direction']} "
-                         f"(tops {first['coldest_c']} C, {len(near)} area{'s' if len(near) > 1 else ''} "
-                         f"within {cfg.satellite_near_km:.0f} km). Experimental.")
+            n = len(near)
+            lines.append(tr(
+                f"Satellite: storm clouds building {first['distance_km']} km {first['direction']} "
+                f"(tops {first['coldest_c']} C, {n} area{'s' if n > 1 else ''} "
+                f"within {cfg.satellite_near_km:.0f} km). Experimental.",
+                f"Satélite: nubes de tormenta creciendo a {first['distance_km']} km al {dirn(first['direction'])} "
+                f"(topes a {first['coldest_c']} °C, {n} zona{'s' if n > 1 else ''} "
+                f"a menos de {cfg.satellite_near_km:.0f} km). Experimental."))
         else:
-            lines.append(f"Satellite: no fast-growing storm clouds within {cfg.satellite_near_km:.0f} km.")
+            lines.append(tr(f"Satellite: no fast-growing storm clouds within {cfg.satellite_near_km:.0f} km.",
+                            f"Satélite: no hay nubes de tormenta creciendo rápido a menos de "
+                            f"{cfg.satellite_near_km:.0f} km."))
 
     if smn:
         if smn["alerts"]:
             a = smn["alerts"][0]
             level = raise_to("watch")
-            where = a["area"].title() or f"an area {a['distance_km']} km away"
-            lines.append(f"Argentina SMN: {a['level']} alert for {a['phenomenon'].lower()} in {where}"
-                         f"{' and more' if len(smn['alerts']) > 1 else ''}.")
+            more = len(smn["alerts"]) > 1
+            if es:
+                where = a["area"].title() or f"una zona a {a['distance_km']} km"
+                color = SPANISH_COLORS.get(a["level"], a["level"])
+                lines.append(f"SMN Argentina: alerta {color} por {a['phenomenon'].lower()} en {where}"
+                             f"{' y otras zonas' if more else ''}.")
+            else:
+                where = a["area"].title() or f"an area {a['distance_km']} km away"
+                lines.append(f"Argentina SMN: {a['level']} alert for {a['phenomenon'].lower()} in {where}"
+                             f"{' and more' if more else ''}.")
         else:
-            lines.append("Argentina SMN: no storm alerts near the Río de la Plata.")
+            lines.append(tr("Argentina SMN: no storm alerts near the Río de la Plata.",
+                            "SMN Argentina: sin alertas de tormenta cerca del Río de la Plata."))
 
     if weather:
-        tz = ZoneInfo(cfg.timezone)
         now = datetime.now(timezone.utc)
         gust, at = max_gust(weather["hours"], now, cfg.wind_within_h)
         if gust is not None and gust >= cfg.wind_gust_kmh:
             level = raise_to("watch")
-            lines.append(f"Wind: gusts up to {gust} km/h around {at.astimezone(tz):%a %H:%M}.")
+            lines.append(tr(f"Wind: gusts up to {gust} km/h around {when(at)}.",
+                            f"Viento: rachas de hasta {gust} km/h alrededor del {when(at)}."))
         elif gust is not None:
-            lines.append(f"Wind: gusts up to {gust} km/h in the next {cfg.wind_within_h} h.")
+            lines.append(tr(f"Wind: gusts up to {gust} km/h in the next {cfg.wind_within_h} h.",
+                            f"Viento: rachas de hasta {gust} km/h en las próximas {cfg.wind_within_h} h."))
         mm, at = rain_3h(weather["hours"], now, cfg.heavy_rain_within_h)
         if mm >= cfg.heavy_rain_3h_mm:
             level = raise_to("watch")
-            lines.append(f"Heavy rain: about {mm:.0f} mm in 3 h from {at.astimezone(tz):%a %H:%M}.")
+            lines.append(tr(f"Heavy rain: about {mm:.0f} mm in 3 h from {when(at)}.",
+                            f"Lluvia fuerte: unos {mm:.0f} mm en 3 h desde el {when(at)}."))
         calm = weather.get("calm")
         if calm:
-            lines.append(calm_line(calm, tz))
+            lines.append(calm_line(calm, tz, lang))
 
     return {"level": level, "lines": lines}
 
 
-def calm_line(calm, tz):
-    fmt = lambda t: t.astimezone(tz).strftime("%a %H:%M")
+def calm_line(calm, tz, lang="en"):
+    es = lang == "es"
+    fmt = lambda t: day_time(t.astimezone(tz), lang)
     if calm["now"]:
-        return "Calm for the next 48 h." if calm["open_ended"] else f"Calm now, until about {fmt(calm['until'])}."
+        if calm["open_ended"]:
+            return "Calma por las próximas 48 h." if es else "Calm for the next 48 h."
+        return f"Calma ahora, hasta el {fmt(calm['until'])} aprox." if es else f"Calm now, until about {fmt(calm['until'])}."
     if calm["next_start"]:
+        if es:
+            end = "" if calm["open_ended"] else f" al {fmt(calm['next_end'])}"
+            return f"Ahora no hay calma. Próximo rato de calma: {fmt(calm['next_start'])}{end}."
         end = "" if calm["open_ended"] else f" to {fmt(calm['next_end'])}"
         return f"Not calm now. Next calm spell: {fmt(calm['next_start'])}{end}."
-    return "No calm spell of 3 h or more in the next 48 h."

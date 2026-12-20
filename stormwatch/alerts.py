@@ -16,6 +16,16 @@ TITLES = {
     "imminent": "STORM IMMINENT: storm arriving now or within the hour",
     "clear": "All clear: the storm has passed",
 }
+TITLES_ES = {
+    "watch": "Atención: posibles tormentas en las próximas 12 a 48 horas",
+    "warning": "AVISO DE TORMENTA: tormenta probable en pocas horas",
+    "imminent": "TORMENTA INMINENTE: llega ahora o en menos de una hora",
+    "clear": "Todo tranquilo: la tormenta ya pasó",
+}
+
+
+def spanish_title(title):
+    return next((TITLES_ES[k] for k, v in TITLES.items() if v == title), title)
 
 
 def decide(level, now, state):
