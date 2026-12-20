@@ -1,0 +1,12 @@
+# The deploy workflow (.github/workflows/signup.yml) fills in the KV namespace id.
+name = "stormwatch-signup"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://therod-coder.github.io"
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "KV_NAMESPACE_ID"

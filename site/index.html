@@ -522,6 +522,7 @@ async function showAlerts() {
     return;
   }
   const code = JSON.stringify(sub.toJSON());
+  if (window.SIGNUP_URL) return showSignedUp(code);
   const saved = localStorage.getItem("pushSaved") === code;
   alertsHTML(saved
     ? `<div>✅ Storm alerts are on for this phone.</div>
@@ -545,6 +546,35 @@ async function showAlerts() {
     catch { $("code").select(); }
   });
   $("done").addEventListener("click", () => { localStorage.setItem("pushSaved", code); showAlerts(); });
+}
+
+// With the sign-up service, the phone signs itself up: no codes to copy.
+async function signUp(code, path = "/subscribe") {
+  const r = await fetch(window.SIGNUP_URL.replace(/\/$/, "") + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: code });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+}
+
+async function showSignedUp(code) {
+  if (localStorage.getItem("signedUp") !== code) {        // new phone, or its subscription changed
+    alertsHTML(`<div class="muted">Turning on storm alerts…</div>`);
+    try { await signUp(code); localStorage.setItem("signedUp", code); }
+    catch (e) {
+      alertsHTML(`<div class="err" id="push-err"></div><button id="retry">Try again</button>`);
+      $("push-err").textContent = "Could not sign up for alerts: " + e.message;
+      $("retry").addEventListener("click", showAlerts);
+      return;
+    }
+  }
+  alertsHTML(`<div>✅ Storm alerts are on for this phone.</div>
+    <button class="secondary" id="off">Turn off alerts</button>`);
+  $("off").addEventListener("click", async () => {
+    try { await signUp(code, "/unsubscribe"); } catch {}
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+    localStorage.removeItem("signedUp");
+    showAlerts();
+  });
 }
 
 async function enableAlerts() {
