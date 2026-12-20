@@ -69,6 +69,8 @@ class Config:
     max_strikes: int = 4000
     earlier_minutes: tuple = (40, 50)   # minutes ago, used to measure storm motion
     max_storm_speed_kmh: float = 110.0
+    growth_rings: tuple = (60, 150)          # km: lightning growing within 60 km -> imminent, within 150 km -> warning
+    growth_min_flashes: tuple = (1, 10)      # at least this many flashes in each ring in recent_minutes
     overhead_km: float = 30.0
     cluster_cell_deg: float = 0.25
     min_flashes_per_cluster: int = 3

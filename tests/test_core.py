@@ -349,7 +349,8 @@ def test_send_push_to_signed_up_phones(monkeypatch):
 def test_assess_in_spanish_keeps_level():
     season = {"phase": "strong_el_nino", "index": 1.8, "period": "OND"}
     close = {"storms": [{"nearest_km": 150.0, "direction": 250, "flashes": 40, "eta_hours": 3.5,
-                         "closing_kmh": 45, "speed_kmh": 40}]}
+                         "closing_kmh": 45, "speed_kmh": 40}],
+             "growth": {"km": [60, 150], "now": [0, 40], "before": [0, 12]}}
     en = assess(season, None, close, CFG)
     es = assess(season, None, close, CFG, lang="es")
     assert en["level"] == es["level"] == "warning"
@@ -467,3 +468,32 @@ def test_metoffice_raises_watch_and_reads_both_languages():
             for h, p in ((3, 0.6), (6, 0.0), (9, 0.0))]
     got = score(rows, [run + timedelta(hours=2)])[0]
     assert got["thunder"] == 1 and got["cuts"][0.3] == (1, 0) and got["brier_skill"] > 0.5
+
+
+def test_tracker_arrival_alone_no_longer_alerts_and_growth_does():
+    storm = {"nearest_km": 70.0, "direction": 250, "flashes": 40, "eta_hours": 0.5, "closing_kmh": 80, "speed_kmh": 80}
+    quiet = {"storms": [storm], "growth": {"km": [60, 150], "now": [0, 30], "before": [0, 45]}}
+    assert assess(None, None, quiet, CFG)["level"] == "clear"        # shrinking lightning, jumpy centre
+    near = {"storms": [storm], "growth": {"km": [60, 150], "now": [3, 30], "before": [1, 45]}}
+    r = assess(None, None, near, CFG)
+    assert r["level"] == "imminent" and any("growing" in x for x in r["lines"])
+
+
+def test_own_predictor_tempers_model_only_warnings():
+    from datetime import timezone
+    now = datetime.now(timezone.utc)
+    ingredients = {"windows": [{"start": now + timedelta(hours=3), "models": ["gfs_seamless"]}]}
+    low = {"next12": {"chance": 0.1, "alert_at": 0.26}}
+    high = {"next12": {"chance": 0.4, "alert_at": 0.26}}
+    assert assess(None, None, None, CFG, ingredients=ingredients)["level"] == "warning"
+    assert assess(None, None, None, CFG, ingredients=ingredients, predictor=high)["level"] == "warning"
+    r = assess(None, None, None, CFG, ingredients=ingredients, predictor=low)
+    assert r["level"] == "watch" and any("own forecast is 10%" in x for x in r["lines"])
+    near = {"storms": [], "growth": {"km": [60, 150], "now": [5, 30], "before": [1, 10]}}
+    assert assess(None, None, near, CFG, predictor=low)["level"] == "imminent"   # real lightning is never tempered
+
+
+def test_growth_counts_rings():
+    from stormwatch.lightning import growth
+    r = growth([CFG.lat + 0.1, CFG.lat + 1.0], [CFG.lon, CFG.lon], [CFG.lat + 1.0], [CFG.lon], CFG)
+    assert r["now"] == [1, 2] and r["before"] == [0, 1]

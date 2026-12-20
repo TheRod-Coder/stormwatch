@@ -154,8 +154,19 @@ def fetch_lightning(cfg, now=None, session=None):
     minutes_apart = (e0 + e1) / 2 - cfg.recent_minutes / 2
     storms = track(clusters(r_lat, r_lon, cfg), clusters(e_lat, e_lon, cfg), minutes_apart, cfg)
     return {"as_of": now, "files": r_files + e_files, "recent_flashes": int(len(r_lat)), "storms": storms,
+            "growth": growth(r_lat, r_lon, e_lat, e_lon, cfg),
             **predictor_lightning(a_lat, a_lon, r_files, now, cfg, s),
             **strike_summary(a_lat, a_lon, age, cfg)}
+
+
+def growth(r_lat, r_lon, e_lat, e_lon, cfg):
+    """Flashes within cfg.growth_rings km now (last recent_minutes) and 40-50 minutes ago.
+    Replaying Nov 20 to Dec 20 2026 (results/tracker.md), 'more lightning close by than 40 minutes ago' foretold
+    lightning at home better than the storm tracker's arrival time, which jumps when cells grow or die."""
+    def counts(lat, lon):
+        d = np.array([distance_km(cfg.lat, cfg.lon, a, b) for a, b in zip(lat, lon)])
+        return [int((d < km).sum()) for km in cfg.growth_rings]
+    return {"km": list(cfg.growth_rings), "now": counts(r_lat, r_lon), "before": counts(e_lat, e_lon)}
 
 
 def predictor_lightning(lat, lon, files, now, cfg, session):

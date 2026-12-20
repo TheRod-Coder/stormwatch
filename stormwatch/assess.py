@@ -44,7 +44,7 @@ def threshold_for(season, cfg):
 
 
 def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, upstream=None,
-           satellite=None, smn=None, weather=None, metoffice=None, lang="en"):
+           satellite=None, smn=None, weather=None, metoffice=None, predictor=None, lang="en"):
     """lang "es" writes the same lines in Spanish (Río de la Plata usage). The level never depends on it."""
     es = lang == "es"
     tr = lambda en, sp: sp if es else en
@@ -55,6 +55,13 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
     pct = lambda x: f"{x:.0%}"
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
+    # Forecast models alone often promise storms that miss Montevideo (Dec 19-20 2026). When Stormwatch's own
+    # predictor, which learned from 2023-2026 storms, is below its alert level for the next 12 h, a model-only
+    # "storm within 12 h" is shown as a watch, not a warning. On its test year this cut false alarms from 60% to
+    # 42% while catching 72% of storms instead of 79%.
+    p12 = (predictor or {}).get("next12")
+    doubt = bool(p12 and p12.get("chance") is not None and p12["chance"] < p12["alert_at"])
+    soon = lambda: "watch" if doubt else "warning"
     thr = threshold_for(season, cfg)
 
     if season:
@@ -76,7 +83,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         first_hit = next((w for w in windows if w["probability"] >= thr), None)
         if first_hit:
             hours_ahead = (first_hit["start"] - windows[0]["start"]).total_seconds() / 3600
-            level = raise_to("warning" if hours_ahead <= 12 else "watch")
+            level = raise_to(soon() if hours_ahead <= 12 else "watch")
             lines.append(tr(
                 f"Next 48 h: {first_hit['probability']:.0%} of {forecast['runs']} runs show storms "
                 f"{when(first_hit['start'])} to {local(first_hit['end']):%H:%M}.",
@@ -96,7 +103,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         if hits:
             first = hits[0]
             hours_ahead = (first["start"] - datetime.now(timezone.utc)).total_seconds() / 3600
-            level = raise_to("warning" if hours_ahead < 12 else "watch")
+            level = raise_to(soon() if hours_ahead < 12 else "watch")
             names = ", ".join(MODEL_NAMES.get(m, m) for m in first["models"])
             one = len(first["models"]) == 1
             lines.append(tr(
@@ -120,8 +127,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                     f"Lightning overhead or very close ({where}, {s['flashes']} flashes in {cfg.recent_minutes} min).",
                     f"Rayos encima o muy cerca ({where}, {s['flashes']} rayos en {cfg.recent_minutes} min)."))
             elif s["eta_hours"] is not None:
-                eta = s["eta_hours"]
-                level = raise_to("imminent" if eta <= 1 else "warning" if eta <= 8 else level)
+                eta = s["eta_hours"]      # shown, but no longer raises the level: see the growth rule below
                 lines.append(tr(
                     f"Storm {where}, approaching at about {s['closing_kmh']:.0f} km/h, arrival in about {eta:.1f} h.",
                     f"Tormenta a {where}, se acerca a unos {s['closing_kmh']:.0f} km/h, llegaría en unas "
@@ -131,6 +137,22 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                 lines.append(tr(
                     f"Storm {where}, {'moving away or sideways' if known else 'motion unknown yet'}.",
                     f"Tormenta a {where}, {'se aleja o pasa de costado' if known else 'todavía sin rumbo claro'}."))
+        g = lightning.get("growth")
+        if g:
+            (near_km, far_km), (n_near, n_far), (b_near, b_far) = g["km"], g["now"], g["before"]
+            min_near, min_far = cfg.growth_min_flashes
+            if n_near >= min_near and n_near > b_near:
+                level = raise_to("imminent")
+                lines.append(tr(f"Lightning within {near_km} km is growing ({b_near} → {n_near} flashes in "
+                                f"{cfg.recent_minutes} min): a storm may reach you within 2 h.",
+                                f"Los rayos a menos de {near_km} km aumentan ({b_near} → {n_near} en "
+                                f"{cfg.recent_minutes} min): una tormenta podría llegar en menos de 2 h."))
+            elif n_far >= min_far and n_far > b_far:
+                level = raise_to("warning")
+                lines.append(tr(f"Lightning within {far_km} km is growing ({b_far} → {n_far} flashes in "
+                                f"{cfg.recent_minutes} min).",
+                                f"Los rayos a menos de {far_km} km aumentan ({b_far} → {n_far} en "
+                                f"{cfg.recent_minutes} min)."))
     else:
         lines.append(tr("Storms on their way: lightning data unavailable.",
                         "Tormentas en camino: sin datos de rayos."))
@@ -198,7 +220,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         if hit:
             start = datetime.fromisoformat(hit["start"])
             hours_ahead = (start - datetime.now(timezone.utc)).total_seconds() / 3600
-            level = raise_to("warning" if hours_ahead < 12 else "watch")
+            level = raise_to(soon() if hours_ahead < 12 else "watch")
             lines.append(tr(f"Met Office: {pct(hit['chance'])} chance of lightning {when(start)} to "
                             f"{local(datetime.fromisoformat(hit['end'])):%H:%M}.",
                             f"Met Office: {pct(hit['chance'])} de probabilidad de rayos el {when(start)} a "
@@ -247,6 +269,12 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         if calm:
             lines.append(calm_line(calm, tz, lang))
 
+    if doubt and level in ("watch", "warning"):
+        lines.append(tr(f"Stormwatch's own forecast is {pct(p12['chance'])} for the next 12 h, under its "
+                        f"{pct(p12['alert_at'])} alert level, so model-only storms count as a watch.",
+                        f"El pronóstico propio de Stormwatch da {pct(p12['chance'])} para las próximas 12 h, bajo "
+                        f"su nivel de alerta de {pct(p12['alert_at'])}, así que las tormentas solo de modelos "
+                        f"cuentan como vigilancia."))
     return {"level": level, "lines": lines}
 
 
