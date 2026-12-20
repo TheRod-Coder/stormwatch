@@ -70,5 +70,10 @@ jobs:
         run: |
           python3 -c "import hashlib,os;print(hashlib.sha256(('stormwatch-list:'+os.environ['PUSH_SECRET']).encode()).hexdigest())" \
             | npx --yes wrangler@4 secret put LIST_TOKEN
-      - name: Show the address
-        run: echo "::notice title=Sign-up service::$(scripts/signup_url.sh)"
+      - name: Check that it answers
+        run: |
+          url=$(scripts/signup_url.sh)
+          token=$(python3 -c "import hashlib,os;print(hashlib.sha256(('stormwatch-list:'+os.environ['PUSH_SECRET']).encode()).hexdigest())")
+          sleep 10   # a new secret can take a few seconds to reach the worker
+          n=$(curl -fsS -H "Authorization: Bearer $token" "$url/subscriptions" | jq length)
+          echo "::notice title=Sign-up service::$url is live, $n phone(s) signed up"
