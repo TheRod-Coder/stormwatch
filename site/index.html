@@ -106,6 +106,11 @@
       <div class="big" id="own-main">–</div>
       <div class="muted" id="own-detail"></div>
     </section>
+    <section id="mo" hidden>
+      <h2 data-es="Rayos según el Met Office">Met Office lightning chance</h2>
+      <div class="big" id="mo-main">–</div>
+      <div class="muted" id="mo-detail"></div>
+    </section>
     <section>
       <h2 data-es="Temporada">Season</h2>
       <div class="big" id="season-phase">–</div>
@@ -240,6 +245,7 @@ function render(s) {
   $("now-title").textContent = s.here ? say("Now where you are", "Ahora donde estás") : say("Now at home", "Ahora en casa");
   drawThunder(s);
   drawOwn(s);
+  drawMetOffice(s);
   drawNow(s);
   drawChart(s);
   drawRainWind(s);
@@ -334,6 +340,20 @@ function drawThunder(s) {
 }
 
 // Stormwatch's own predictor, trained on past storms at Carrasco (see results/predictor.md).
+function drawMetOffice(s) {
+  const m = s.metoffice, ws = (m && m.windows || []).filter(w => new Date(w.end) > Date.now());
+  $("mo").hidden = !ws.length;
+  if (!ws.length) return;
+  const pc = x => `${Math.round(x * 100)}%`;
+  const top = ws.reduce((a, b) => b.chance > a.chance ? b : a);
+  $("mo-main").textContent = say(`${pc(ws[0].chance)} now · up to ${pc(top.chance)} ${when(top.start)}`,
+                                 `${pc(ws[0].chance)} ahora · hasta ${pc(top.chance)} el ${when(top.start)}`);
+  const next = ws.slice(0, 8).map(w => `${new Date(w.start).toLocaleTimeString(LOC, { hour: "2-digit", ...H24 })} ${pc(w.chance)}`);
+  $("mo-detail").textContent = say("Chance of lightning in Montevideo, every 3 hours: ", "Probabilidad de rayos en Montevideo, cada 3 horas: ") +
+    next.join(" · ") + say(". Free Met Office open data (CC BY-SA 4.0); 30% or more raises a watch.",
+                           ". Datos abiertos gratuitos del Met Office (CC BY-SA 4.0); desde 30% se activa una vigilancia.");
+}
+
 function drawOwn(s) {
   const p = s.predictor;
   if (!p || !(p.next12 || p.tomorrow)) return;

@@ -19,7 +19,11 @@ It combines three free, live layers:
    30 min within 150 km, a sign of storms building before their first lightning.
 2e. **SMN Argentina warnings** (public CAP feed, CC BY 4.0): storm-related warnings within 300 km. The feed is
    undocumented and may change.
-2f. **Radar** on the map from RainViewer (free for personal use, credited).
+2f. **Met Office lightning chance** (free open data on AWS, no key, CC BY-SA 4.0): the Met Office's blended
+   forecast of the chance of lightning in Montevideo per 3 hours, out to 45 h. 30% or more raises a watch (a warning
+   within 12 h). On its 30-day archive it had Brier skill 0.24 within 12 h; see `results/metoffice.md`. The
+   "Met Office history" workflow saves it weekly, since the bucket keeps only 30 days.
+2g. **Radar** on the map from RainViewer (free for personal use, credited).
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 

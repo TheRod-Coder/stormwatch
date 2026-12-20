@@ -37,6 +37,7 @@ class Config:
     gust_kt: float = 35.0                     # about 65 km/h
 
     # Satellite cloud tops (GOES-19 band 13). Common nowcasting rules of thumb, not yet tuned here.
+    metoffice_chance: float = 0.30            # Met Office lightning chance that raises a watch (warning within 12 h)
     satellite_box_deg: float = 4.0            # degrees around home to read
     satellite_minutes_apart: int = 30
     satellite_cold_k: float = 243.0           # tops at -30 C or colder
