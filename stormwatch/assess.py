@@ -60,10 +60,11 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
     if season:
         elevated = season["phase"].endswith("el_nino") and season["phase"] != "weak_el_nino"
         phase = (SPANISH_PHASES if es else PHASE_NAMES)[season["phase"]]
+        idx_es = f"{season['index']:+.2f}".replace(".", ",")
         lines.append(tr(
             f"Season: {phase} (index {season['index']:+.2f}, {season['period']}). "
             f"Storm season risk {'elevated' if elevated else 'normal'}; warning at {thr:.0%} of runs.",
-            f"Temporada: {phase} (índice {season['index']:+.2f}, {season['period']}). "
+            f"Temporada: {phase} (índice {idx_es}, {season['period']}). "
             f"Riesgo de tormentas {'elevado' if elevated else 'normal'}; aviso con {pct(thr)} de las corridas."))
     else:
         lines.append(tr("Season: El Nino data unavailable; using the normal threshold.",

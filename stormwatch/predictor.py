@@ -97,6 +97,7 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None):
     out = {}
     for horizon, m in model["horizons"].items():
         f = features(horizon, now, ingredients["raw"], thunder, home.get("pressure_3h"))
+        f["rules"] = 1.0 if rules_flag(horizon, now, ingredients["raw"], thunder, home.get("pressure_3h"), _cfg()) else 0.0
         if horizon == "next12" and "lightning_near" in m["names"]:
             if not lightning or "per_file" not in lightning:
                 continue                         # without lightning data this question can't be answered fairly
@@ -218,7 +219,7 @@ def train_and_test(rows):
     model, report = {"trained": date.today().isoformat(), "horizons": {}}, {}
     for horizon in HORIZONS:
         hr = [r for r in rows if r["horizon"] == horizon]
-        names = [k for k in hr[0] if k not in ("horizon", "t0", "storm", "rules")]
+        names = [k for k in hr[0] if k not in ("horizon", "t0", "storm")]   # today's rules' answer is one input
         X = np.array([[r[n] for n in names] for r in hr])
         y = np.array([r["storm"] for r in hr], dtype=float)
         rules = np.array([r["rules"] for r in hr], dtype=bool)
@@ -239,7 +240,7 @@ def train_and_test(rows):
             "best": {"cut": float(best), **scores(p, yt, p >= best)},
             "weights": sorted(zip(names, fit["weights"]), key=lambda x: -abs(x[1]))}
         # The live model learns from every year, using the cut-off picked on the test year.
-        model["horizons"][horizon] = {"names": names, **fit_logistic(X, y), "alert_cut": float(best)}
+        model["horizons"][horizon] = {"names": names, **fit_logistic(X, y), "alert_cut": round(float(best), 2)}
     return model, report
 
 
