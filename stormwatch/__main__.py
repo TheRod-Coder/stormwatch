@@ -18,6 +18,7 @@ from .predictor import live_chances
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
+from .metoffice import fetch_metoffice
 from .weather import calm_spells, fetch_weather, storm_hours, use_observed
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
@@ -85,7 +86,14 @@ def send_test_alert():
     return 0 if (wa or phones) and not errors else 1
 
 
-STALE_OK = {"weather": 3, "season": 72, "smn": 1, "satellite": 1}     # hours an older copy may stand in
+STALE_OK = {"weather": 3, "season": 72, "smn": 1, "satellite": 1, "metoffice": 6}     # hours an older copy may stand in
+
+
+def previous_block(path, key):
+    try:
+        return json.loads(path.read_text()).get(key) if path else None
+    except (OSError, ValueError):
+        return None
 
 
 def fill_from_previous(status, path, now):
@@ -120,7 +128,9 @@ def append_log(path, status, now, keep_days=120):
            "upstream_thunder": [x["station"] for x in ((status.get("upstream") or {}).get("stations") or [])
                                 if x.get("thunder_minutes_ago") is not None],
            "satellite_growing": len((status.get("satellite") or {}).get("storms") or []),
-           "smn_alerts": len((status.get("smn") or {}).get("alerts") or [])}
+           "smn_alerts": len((status.get("smn") or {}).get("alerts") or []),
+           "metoffice_max_12h": max((w["chance"] for w in ((status.get("metoffice") or {}).get("windows") or [])[:4]),
+                                    default=None)}
     cutoff = (now - timedelta(days=keep_days)).isoformat()
     rows = []
     if path.exists():
@@ -167,6 +177,8 @@ def main(argv=None):
     satellite = safe("satellite", lambda: fetch_satellite(cfg), errors)
     smn = safe("smn", lambda: fetch_smn(cfg), errors)
     weather = safe("weather", lambda: fetch_weather(cfg), errors)
+    prev_mo = previous_block(args.previous, "metoffice")
+    metoffice = safe("metoffice", lambda: fetch_metoffice(cfg, previous=prev_mo), errors)
     if weather and upstream:
         home = next((x for x in upstream["stations"] if x["station"] == "SUMU"), None)
         weather["now"] = use_observed(weather["now"], home, datetime.now(timezone.utc))
@@ -174,15 +186,16 @@ def main(argv=None):
         spans = storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), datetime.now(timezone.utc))
         weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))
     result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                    satellite=satellite, smn=smn, weather=weather)
+                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice)
     result_es = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                       satellite=satellite, smn=smn, weather=weather, lang="es")
+                       satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, lang="es")
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["lines_es"] = result_es["lines"]
     status["predictor"] = safe("predictor", lambda: live_chances(ingredients, upstream, now, lightning=lightning), errors)
     status["satellite"] = satellite
     status["smn"] = smn
+    status["metoffice"] = metoffice
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
                                                     "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {

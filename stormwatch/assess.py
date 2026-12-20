@@ -44,7 +44,7 @@ def threshold_for(season, cfg):
 
 
 def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, upstream=None,
-           satellite=None, smn=None, weather=None, lang="en"):
+           satellite=None, smn=None, weather=None, metoffice=None, lang="en"):
     """lang "es" writes the same lines in Spanish (Río de la Plata usage). The level never depends on it."""
     es = lang == "es"
     tr = lambda en, sp: sp if es else en
@@ -191,6 +191,24 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
             lines.append(tr(f"Satellite: no fast-growing storm clouds within {cfg.satellite_near_km:.0f} km.",
                             f"Satélite: no hay nubes de tormenta creciendo rápido a menos de "
                             f"{cfg.satellite_near_km:.0f} km."))
+
+    if metoffice and metoffice.get("windows"):
+        ws = metoffice["windows"]
+        hit = next((w for w in ws if w["chance"] >= cfg.metoffice_chance), None)
+        if hit:
+            start = datetime.fromisoformat(hit["start"])
+            hours_ahead = (start - datetime.now(timezone.utc)).total_seconds() / 3600
+            level = raise_to("warning" if hours_ahead < 12 else "watch")
+            lines.append(tr(f"Met Office: {pct(hit['chance'])} chance of lightning {when(start)} to "
+                            f"{local(datetime.fromisoformat(hit['end'])):%H:%M}.",
+                            f"Met Office: {pct(hit['chance'])} de probabilidad de rayos el {when(start)} a "
+                            f"{local(datetime.fromisoformat(hit['end'])):%H:%M}."))
+        else:
+            top = max(ws, key=lambda w: w["chance"])
+            lines.append(tr(f"Met Office: lightning chance stays under {pct(cfg.metoffice_chance)} "
+                            f"(highest {pct(top['chance'])}, {when(datetime.fromisoformat(top['start']))}).",
+                            f"Met Office: la probabilidad de rayos no llega a {pct(cfg.metoffice_chance)} "
+                            f"(máxima {pct(top['chance'])}, {when(datetime.fromisoformat(top['start']))})."))
 
     if smn:
         if smn["alerts"]:

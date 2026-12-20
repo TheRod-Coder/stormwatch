@@ -444,3 +444,26 @@ def test_observed_now_beats_model():
     assert got["feels_like"] == 30.4
     old = dict(sumu, last_report="2026-12-20T12:00:00+00:00")
     assert use_observed(model, old, now) == model
+
+
+def test_metoffice_raises_watch_and_reads_both_languages():
+    from datetime import timezone
+    from stormwatch.assess import assess
+    from stormwatch.metoffice import score
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    w = lambda h, p: {"start": (now + timedelta(hours=h)).isoformat(), "end": (now + timedelta(hours=h + 3)).isoformat(),
+                      "chance": p, "near": p}
+    quiet = {"run": now.isoformat(), "windows": [w(0, 0.05), w(3, 0.1)]}
+    stormy = {"run": now.isoformat(), "windows": [w(0, 0.05), w(15, 0.45)]}
+    assert assess(None, None, None, CFG, metoffice=quiet)["level"] == "clear"
+    r = assess(None, None, None, CFG, metoffice=stormy)
+    assert r["level"] == "watch" and any("Met Office: 45%" in x for x in r["lines"])
+    soon = {"run": now.isoformat(), "windows": [w(2, 0.5)]}
+    assert assess(None, None, None, CFG, metoffice=soon)["level"] == "warning"
+    es = assess(None, None, None, CFG, metoffice=stormy, lang="es")["lines"]
+    assert any("probabilidad de rayos" in x for x in es)
+    run = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    rows = [{"run": run.isoformat(), "end": (run + timedelta(hours=h)).isoformat(), "chance": p}
+            for h, p in ((3, 0.6), (6, 0.0), (9, 0.0))]
+    got = score(rows, [run + timedelta(hours=2)])[0]
+    assert got["thunder"] == 1 and got["cuts"][0.3] == (1, 0) and got["brier_skill"] > 0.5
