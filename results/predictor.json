@@ -1,0 +1,206 @@
+{
+ "next12": {
+  "train_cases": 8760,
+  "test_cases": 2792,
+  "test_storm_share": 0.06948424068767908,
+  "rules": {
+   "brier_skill": -0.5289159781909958,
+   "hit_rate": 0.7989690721649485,
+   "false_alarms": 0.6045918367346939,
+   "csi": 0.35962877030162416
+  },
+  "predictor": {
+   "brier_skill": 0.3154239520180566
+  },
+  "same_hit_rate": {
+   "cut": 0.12000000000000001,
+   "brier_skill": 0.3154239520180566,
+   "hit_rate": 0.8092783505154639,
+   "false_alarms": 0.5824468085106382,
+   "csi": 0.3801452784503632
+  },
+  "best": {
+   "cut": 0.28,
+   "brier_skill": 0.3154239520180566,
+   "hit_rate": 0.6494845360824743,
+   "false_alarms": 0.48571428571428577,
+   "csi": 0.402555910543131
+  },
+  "weights": [
+   [
+    "icon_seamless_rain",
+    0.6438866793899386
+   ],
+   [
+    "icon_seamless_cape",
+    0.4905343093241594
+   ],
+   [
+    "thunder_home",
+    0.396204863939159
+   ],
+   [
+    "gfs_seamless_instability",
+    0.32577608761546073
+   ],
+   [
+    "ecmwf_ifs025_rain",
+    0.2844914173203112
+   ],
+   [
+    "thunder_near_upstream",
+    0.22983148650149537
+   ],
+   [
+    "gfs_seamless_rain",
+    0.16530319175875743
+   ],
+   [
+    "pressure_fall",
+    0.15100212557803844
+   ],
+   [
+    "season_cos",
+    -0.11869091298295373
+   ],
+   [
+    "season_sin",
+    -0.11262538280495124
+   ],
+   [
+    "gfs_seamless_cape",
+    -0.10130370375199599
+   ],
+   [
+    "ecmwf_ifs025_cape",
+    0.07947364312294126
+   ],
+   [
+    "icon_seamless_thunder",
+    0.046450611510830006
+   ],
+   [
+    "gfs_seamless_thunder",
+    0.01772744207520384
+   ],
+   [
+    "thunder_far_upstream",
+    -0.002037934633477588
+   ],
+   [
+    "ecmwf_ifs025_instability",
+    0.0
+   ],
+   [
+    "ecmwf_ifs025_thunder",
+    0.0
+   ],
+   [
+    "icon_seamless_instability",
+    0.0
+   ]
+  ]
+ },
+ "tomorrow": {
+  "train_cases": 8760,
+  "test_cases": 2792,
+  "test_storm_share": 0.11819484240687679,
+  "rules": {
+   "brier_skill": 0.017167614405632303,
+   "hit_rate": 0.7272727272727273,
+   "false_alarms": 0.4495412844036697,
+   "csi": 0.45627376425855515
+  },
+  "predictor": {
+   "brier_skill": 0.298937659618992
+  },
+  "same_hit_rate": {
+   "cut": 0.16,
+   "brier_skill": 0.298937659618992,
+   "hit_rate": 0.7303030303030303,
+   "false_alarms": 0.5922165820642977,
+   "csi": 0.35441176470588237
+  },
+  "best": {
+   "cut": 0.34,
+   "brier_skill": 0.298937659618992,
+   "hit_rate": 0.5909090909090909,
+   "false_alarms": 0.45378151260504207,
+   "csi": 0.39634146341463417
+  },
+  "weights": [
+   [
+    "ecmwf_ifs025_rain",
+    0.5516748402880501
+   ],
+   [
+    "gfs_seamless_cape",
+    -0.5216784004327117
+   ],
+   [
+    "gfs_seamless_instability",
+    0.4733512345773224
+   ],
+   [
+    "gfs_seamless_rain",
+    0.43441779347163123
+   ],
+   [
+    "icon_seamless_thunder",
+    0.2370213311591779
+   ],
+   [
+    "season_cos",
+    0.2266095013117189
+   ],
+   [
+    "meteofrance_arpege_world_thunder",
+    0.05229838057481414
+   ],
+   [
+    "season_sin",
+    -0.04505434750360125
+   ],
+   [
+    "icon_seamless_rain",
+    -0.03408165969905951
+   ],
+   [
+    "meteofrance_arpege_world_cape",
+    0.026412372999975536
+   ],
+   [
+    "meteofrance_arpege_world_rain",
+    0.00034238835565857003
+   ],
+   [
+    "ecmwf_ifs025_cape",
+    0.0
+   ],
+   [
+    "ecmwf_ifs025_instability",
+    0.0
+   ],
+   [
+    "ecmwf_ifs025_thunder",
+    0.0
+   ],
+   [
+    "gfs_seamless_thunder",
+    0.0
+   ],
+   [
+    "icon_seamless_cape",
+    0.0
+   ],
+   [
+    "icon_seamless_instability",
+    0.0
+   ],
+   [
+    "meteofrance_arpege_world_instability",
+    0.0
+   ]
+  ]
+ }
+}
