@@ -497,3 +497,55 @@ def test_growth_counts_rings():
     from stormwatch.lightning import growth
     r = growth([CFG.lat + 0.1, CFG.lat + 1.0], [CFG.lon, CFG.lon], [CFG.lat + 1.0], [CFG.lon], CFG)
     assert r["now"] == [1, 2] and r["before"] == [0, 1]
+
+
+def test_area_prev_features_and_live_needs_them():
+    from datetime import timezone
+    from stormwatch import predictor as P
+    from stormwatch.ingredients import to_json
+    from stormwatch.replay import merge_windows
+    now = datetime(2026, 12, 20, 3, tzinfo=timezone.utc)
+    stormy = {"cape": 2000.0, "lifted_index": -4.0, "precipitation": 8.0, "weather_code": 95}
+    calm = {"cape": 0.0, "lifted_index": 3.0, "precipitation": 0.0, "weather_code": 1}
+    ws = lambda w: {P.window_of(now + timedelta(hours=h)): w for h in range(0, 48, 3)}
+    raw = {m: ws(calm) for m in P.MODELS + P.DAY1_MODELS}
+    merged = merge_windows([ws(calm), ws(stormy)])
+    assert next(iter(merged.values()))["cape"] == 2000 and next(iter(merged.values()))["lifted_index"] == -4
+    area = {m: merged for m in P.MODELS + P.DAY1_MODELS}
+    prev = {m: ws(stormy) for m in P.MODELS}
+    f = P.features("next12", now, raw, area=area, prev=prev)
+    assert f["gfs_seamless_area_thunder"] == 1 and f["gfs_seamless_thunder"] == 0
+    assert f["icon_seamless_prev_thunder"] == 1 and f["icon_seamless_steady"] == 0
+    names = ["gfs_seamless_area_rain", "gfs_seamless_prev_rain"]
+    model = {"trained": "t", "horizons": {"tomorrow": {"names": names, "mean": [0, 0], "std": [1, 1],
+                                                       "weights": [1, 1], "bias": -2, "alert_cut": 0.3}}}
+    assert "tomorrow" not in P.live_chances({"raw": raw}, {}, now, model=model)      # inputs missing: no answer
+    extras = {"at": now.isoformat(), "area": to_json(area), "prev": to_json(prev)}
+    assert "tomorrow" in P.live_chances({"raw": raw, "extras": extras}, {}, now, model=model)
+
+
+def test_calibration_nostorm_weights_and_training_runs():
+    import random
+    from datetime import timezone
+    import numpy as np
+    from stormwatch import predictor as P
+    a, b = P.platt(np.array([0.6] * 100), np.array([1.0] * 20 + [0.0] * 80))
+    q = 1 / (1 + np.exp(-(a * np.log(0.6 / 0.4) + b)))
+    assert abs(q - 0.2) < 0.05                                 # says 60% but storms come 20%: scaled down
+    t0 = datetime(2026, 12, 19, 21, tzinfo=timezone.utc)
+    rows = [{"horizon": "next12", "t0": t0.isoformat(), "storm": 0}, {"horizon": "next12", "t0": t0.isoformat(), "storm": 1}]
+    w = P.weigh_nostorm(rows, [{"t": t0 + timedelta(hours=3), "level": "warning"}])
+    assert w[0]["weight"] == P.NOSTORM_WEIGHT and "weight" not in w[1]
+    random.seed(1)
+    start = P.TEST_FROM - timedelta(days=900)
+    rows = []
+    for i in range(3000):
+        x = random.random()
+        rows.append({"horizon": "next12", "t0": (start + timedelta(hours=9 * i)).isoformat(),
+                     "storm": int(random.random() < x * 0.4), "rules": int(x > 0.6), "signal": x,
+                     "src_signal": int(x > 0.6)})
+    model, report = P.train_and_test(rows, learners=("logistic",))      # CI has no scikit-learn
+    r = report["next12"]
+    assert r["predictor"]["brier_skill"] > 0 and r["reliability"] and "signal" in r["sources"]
+    assert "src_signal" not in model["horizons"]["next12"]["names"]
+    assert "Scoreboard" in P.report_md(report, P.nostorm_summary([]))

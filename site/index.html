@@ -96,9 +96,10 @@
     </section>
     <section id="dog" hidden>
       <h2 data-es="Contale a Stormwatch">Tell Stormwatch</h2>
-      <div class="muted" data-es="Tocá cuando tu perro esté nervioso o cuando haya tormenta donde estás. Así Stormwatch aprende y mejora sus alertas.">Tap when your dog seems anxious, or when there's a storm where you are. Stormwatch learns from it and improves its alerts.</div>
+      <div class="muted" data-es="Tocá cuando tu perro esté nervioso, cuando haya tormenta donde estás, o cuando Stormwatch avise de una tormenta que no llega. Así aprende y mejora sus alertas.">Tap when your dog seems anxious, when there's a storm where you are, or when Stormwatch warns of a storm that isn't there. It learns from it and improves its alerts.</div>
       <button id="dog-btn" data-es="🐕 Está nervioso ahora">🐕 Nervous now</button>
       <button id="storm-btn" data-es="⛈️ Hay tormenta acá">⛈️ Storm here now</button>
+      <button id="nostorm-btn" hidden data-es="🌤️ La tormenta no está acá">🌤️ Predicted storm isn't here</button>
       <div class="muted" id="dog-note"></div>
     </section>
     <section id="own" hidden>
@@ -230,6 +231,8 @@ function render(s) {
   $("level").textContent = lv.name;
   $("what").textContent = lv.what;
   $("updated").textContent = say("Updated ", "Actualizado ") + ago(s.generated_at);
+  shownLevel = s.level;
+  $("nostorm-btn").hidden = s.level === "clear";      // only useful while Stormwatch is warning of something
 
   if (s.season) {
     $("season-phase").textContent = PHASES[s.season.phase] || s.season.phase;
@@ -599,7 +602,8 @@ function drawSources(s) {
 }
 
 // ---- "My dog is nervous now" and "storm here now": anonymous notes to the sign-up service, used for training.
-function noteCount() { return Number(localStorage.getItem("dogNotes") || 0) + Number(localStorage.getItem("stormNotes") || 0); }
+function noteCount() { return ["dog", "storm", "nostorm"].reduce((n, k) => n + Number(localStorage.getItem(k + "Notes") || 0), 0); }
+let shownLevel = "";
 function showDogNote(text) {
   const n = noteCount();
   $("dog-note").textContent = text || (n ? say(`${n} note${n > 1 ? "s" : ""} from this phone so far.`,
@@ -612,7 +616,7 @@ async function sendNote(kind, button) {
   button.disabled = true;
   try {
     const r = await fetch(window.SIGNUP_URL.replace(/\/$/, "") + "/" + kind, { method: "POST",
-      headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id }), cache: "no-store" });
+      headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id, level: shownLevel }), cache: "no-store" });
     const a = await r.json();
     if (!r.ok) throw new Error(a.error || r.status);
     if (!a.repeat) localStorage.setItem(kind + "Notes", Number(localStorage.getItem(kind + "Notes") || 0) + 1);
@@ -628,6 +632,7 @@ function setupDog() {
   showDogNote();
   $("dog-btn").addEventListener("click", () => sendNote("dog", $("dog-btn")));
   $("storm-btn").addEventListener("click", () => sendNote("storm", $("storm-btn")));
+  $("nostorm-btn").addEventListener("click", () => sendNote("nostorm", $("nostorm-btn")));
 }
 setupDog();
 

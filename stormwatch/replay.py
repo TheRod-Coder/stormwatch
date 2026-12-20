@@ -129,6 +129,63 @@ def fetch_model(model, lead, start, end, session, extra=False):
     return derive(out) if extra and lead == "short" else out
 
 
+# Area check: four points about 50 km north, south, east and west. Models often put a storm tens of km off,
+# so "a storm in the area" is a fairer question for them than "a storm exactly here".
+AREA = [(0.45, 0.0), (-0.45, 0.0), (0.0, 0.55), (0.0, -0.55)]
+
+
+def area_points(lat, lon):
+    return [(round(lat + a, 2), round(lon + b, 2)) for a, b in AREA]
+
+
+def merge_windows(per_point):
+    """Area windows: the stormiest value of each ingredient over the points."""
+    out = {}
+    for windows in per_point:
+        for t, w in windows.items():
+            o = out.setdefault(t, {"cape": None, "lifted_index": None, "precipitation": 0.0, "weather_code": None})
+            for k, pick in (("cape", max), ("weather_code", max), ("lifted_index", min)):
+                if w.get(k) is not None:
+                    o[k] = w[k] if o[k] is None else pick(o[k], w[k])
+            o["precipitation"] = max(o["precipitation"], w.get("precipitation") or 0.0)
+    return out
+
+
+def parse_points(js, names, suffix=""):
+    """Open-Meteo answers a list for several points; one hourly series per point."""
+    out = []
+    for item in js if isinstance(js, list) else [js]:
+        hourly = item["hourly"]
+        times = [datetime.fromisoformat(t).replace(tzinfo=timezone.utc) for t in hourly["time"]]
+        out.append({v: {t: x for t, x in zip(times, hourly.get(v + suffix) or []) if x is not None} for v in names})
+    return out
+
+
+def fetch_area(model, lead, start, end, session):
+    """Area windows (see AREA) for one model and lead, from the archives."""
+    pts = area_points(AIRPORT["lat"], AIRPORT["lon"])
+    per_point = [defaultdict(dict) for _ in pts]
+    suffix = "" if lead == "short" else "_previous_day1"
+    url = HIST_URL if lead == "short" else PREV_URL
+    chunk = start
+    while chunk <= end:
+        chunk_end = min(date(chunk.year, 12, 31), end)
+        params = {"latitude": ",".join(str(a) for a, _ in pts), "longitude": ",".join(str(b) for _, b in pts),
+                  "timezone": "UTC", "models": model, "start_date": chunk.isoformat(),
+                  "end_date": chunk_end.isoformat(), "hourly": ",".join(v + suffix for v in VARS)}
+        for attempt in range(6):
+            r = session.get(url, params=params, timeout=300)
+            if r.status_code != 429:
+                break
+            time.sleep(60 * (attempt + 1))
+        r.raise_for_status()
+        for acc, series in zip(per_point, parse_points(r.json(), VARS, suffix)):
+            for v, vals in series.items():
+                acc[v].update(vals)
+        chunk = chunk_end + timedelta(days=1)
+    return merge_windows([windows_from_hourly(p) for p in per_point])
+
+
 def windows_from_hourly(series):
     """Summarise hourly values into 3-hour windows: max CAPE, min lifted index, total rain, max weather code."""
     agg = defaultdict(lambda: {"cape": None, "lifted_index": None, "precipitation": 0.0, "weather_code": None})

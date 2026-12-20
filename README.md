@@ -113,6 +113,17 @@ use the fixed rules.
 - Retrained on the 3rd of each month by the "Monthly predictor retraining" workflow, which keeps the old model if
   the new one tests clearly worse. It can also be run by hand from the Actions tab.
 - Once there are enough 🐕 taps, it also learns when your dog tends to get nervous.
+- Forecasting math it uses (Dec 2026):
+  - **Area check**: each model's stormiest values at four points about 50 km away (`replay.AREA`), because models
+    often put a storm tens of km off.
+  - **Run-to-run check**: for the next 12 h, the run about a day earlier for the same hours, and whether both
+    show the storm.
+  - **Calibration**: Platt scaling learned without the test year, kept only if it improves the test year, so a
+    stated 30% means about 30%. `results/predictor.md` has the reliability table.
+  - **Trust what works lately**: it tries weighting the most recent training year double and keeps whichever tests better.
+  - **Scoreboard**: every source scored on its own on the test year.
+  - **"🌤️ Predicted storm isn't here"** taps (shown while an alert is up): quiet periods someone confirmed weigh
+    3x in training.
 
 ## Known limits and guesses
 
