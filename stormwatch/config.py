@@ -57,6 +57,9 @@ class Config:
     calm_min_hours: int = 3
     pressure_history_hours: int = 24
 
+    # Google Weather API (comparison only): minutes between calls, to stay in the free allowance.
+    google_every_minutes: int = 15
+
     # Argentina SMN warnings (CAP feed): storm-related areas within this distance count.
     smn_max_km: float = 300.0
     smn_max_docs: int = 60

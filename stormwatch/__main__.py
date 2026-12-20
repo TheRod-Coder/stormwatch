@@ -17,6 +17,7 @@ from .ingredients import fetch_ingredients
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
+from .google import fetch_google, summary as google_summary
 from .weather import calm_spells, fetch_weather, storm_hours
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
@@ -94,7 +95,8 @@ def append_log(path, status, now, keep_days=120):
            "upstream_thunder": [x["station"] for x in ((status.get("upstream") or {}).get("stations") or [])
                                 if x.get("thunder_minutes_ago") is not None],
            "satellite_growing": len((status.get("satellite") or {}).get("storms") or []),
-           "smn_alerts": len((status.get("smn") or {}).get("alerts") or [])}
+           "smn_alerts": len((status.get("smn") or {}).get("alerts") or []),
+           "google_thunder_max_12h": google_summary(status.get("google"), now)[0]}
     cutoff = (now - timedelta(days=keep_days)).isoformat()
     rows = []
     if path.exists():
@@ -140,11 +142,13 @@ def main(argv=None):
     satellite = safe("satellite", lambda: fetch_satellite(cfg), errors)
     smn = safe("smn", lambda: fetch_smn(cfg), errors)
     weather = safe("weather", lambda: fetch_weather(cfg), errors)
+    prev_state = json.loads(args.state.read_text()) if args.state and args.state.exists() else {}
+    google = safe("google", lambda: fetch_google(cfg, cached=prev_state.get("google")), errors)
     if weather:
         spans = storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), datetime.now(timezone.utc))
         weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))
     result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                    satellite=satellite, smn=smn, weather=weather)
+                    satellite=satellite, smn=smn, weather=weather, google=google)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["satellite"] = satellite
@@ -159,11 +163,14 @@ def main(argv=None):
         "now": weather["now"], "calm": weather["calm"],
         "hours": [h for h in weather["hours"] if h["t"] + timedelta(hours=1) > now]}
 
+    status["google"] = google
     if args.log:
         append_log(args.log, status, now)
 
     if args.state:
         state = json.loads(args.state.read_text()) if args.state.exists() else {}
+        if google:
+            state["google"] = google
         title, state = decide(result["level"], now, state)
         if title:
             text = message(title, result)

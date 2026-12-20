@@ -344,3 +344,21 @@ def test_send_push_to_signed_up_phones(monkeypatch):
     n = send_push("t", "b", send=send, fetch_signups=signups, drop=lambda s, e: dropped.append(e))
     assert n == 2 and seen == ["mine", "friend", "old"] and dropped == ["old"]   # no duplicate, gone one dropped
     assert list_token("s") == list_token("s") != list_token("t")
+
+
+def test_google_comparison(monkeypatch):
+    from datetime import timedelta, timezone
+    from stormwatch.google import fetch_google, parse, summary
+    now = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+    js = {"forecastHours": [
+        {"interval": {"startTime": (now + timedelta(hours=i)).isoformat().replace("+00:00", "Z")},
+         "thunderstormProbability": [0, 10, 60, 20][i], "precipitation": {"probability": {"percent": 50}, "qpf": {"quantity": 1.2}},
+         "wind": {"gust": {"value": 40}}, "weatherCondition": {"type": "THUNDERSTORM"}} for i in range(4)]}
+    g = {"fetched_at": now.isoformat(), "hours": parse(js)}
+    assert summary(g, now) == (60, now + timedelta(hours=2))
+    monkeypatch.delenv("GOOGLE_WEATHER_KEY", raising=False)
+    assert fetch_google(CFG, now=now) is None                          # no key: skipped
+    assert fetch_google(CFG, now=now + timedelta(minutes=5), cached=g, key="k") is g   # fresh cache reused
+    r = assess(None, None, {"storms": []}, CFG, google={"hours": [dict(h, t=(datetime.now(timezone.utc) + timedelta(hours=i)).isoformat())
+                                                               for i, h in enumerate(g["hours"])]})
+    assert r["level"] == "clear" and "Google (comparison only): thunderstorm chance up to 60%" in " ".join(r["lines"])

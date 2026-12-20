@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .geo import compass
+from .google import summary as google_summary
 from .weather import max_gust, rain_3h
 
 LEVELS = ["clear", "watch", "warning", "imminent"]
@@ -20,7 +21,7 @@ def threshold_for(season, cfg):
 
 
 def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, upstream=None,
-           satellite=None, smn=None, weather=None):
+           satellite=None, smn=None, weather=None, google=None):
     level, lines = "clear", []
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     thr = threshold_for(season, cfg)
@@ -147,6 +148,12 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
         calm = weather.get("calm")
         if calm:
             lines.append(calm_line(calm, tz))
+
+    if google:   # comparison only: shown and logged, never changes the level
+        pct, at = google_summary(google, datetime.now(timezone.utc))
+        if pct is not None:
+            lines.append(f"Google (comparison only): thunderstorm chance up to {pct}%"
+                         + (f" around {at.astimezone(ZoneInfo(cfg.timezone)):%a %H:%M}." if pct else " in the next 12 h."))
 
     return {"level": level, "lines": lines}
 

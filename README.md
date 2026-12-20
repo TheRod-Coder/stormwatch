@@ -120,3 +120,10 @@ One-time setup:
 
 The service only accepts sign-ups from the Stormwatch page, only real push addresses (Apple, Google,
 Mozilla, Microsoft), and at most 1000 phones. It stores nothing but each phone's push address.
+
+## Google Weather API (comparison only)
+
+With a `GOOGLE_WEATHER_KEY` secret, the check also asks Google's Weather API for its hourly thunderstorm
+chance (about every 15 minutes, to stay in the free monthly allowance). It is shown on the page and logged
+in `log.jsonl` as `google_thunder_max_12h`, but never changes the alert level. After a few weeks, compare
+it with real storms and decide whether to let it raise alerts.

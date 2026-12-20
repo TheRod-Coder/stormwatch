@@ -63,6 +63,7 @@ jobs:
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
           PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
+          GOOGLE_WEATHER_KEY: ${{ secrets.GOOGLE_WEATHER_KEY }}
         run: |
           mkdir -p out
           python -m stormwatch --out out/status.json --state state.json --log out/log.jsonl --notify

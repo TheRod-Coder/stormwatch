@@ -138,7 +138,7 @@
     Forecasts and current weather: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, GFS, ICON, CC BY 4.0).
     Lightning: NOAA GOES-19 GLM. Season: NOAA CPC.
     Radar: <a href="https://www.rainviewer.com/">RainViewer</a>. Airports: Iowa State University METAR archive.
-    Warnings: <a href="https://www.smn.gob.ar/">SMN Argentina</a> (CC BY 4.0). All thresholds are still being tuned.
+    Warnings: <a href="https://www.smn.gob.ar/">SMN Argentina</a> (CC BY 4.0). Comparison: Google Weather API. All thresholds are still being tuned.
   </footer>
 </main>
 
@@ -454,6 +454,15 @@ function drawSources(s) {
   rows.push(["Argentina SMN warnings", !smn ? "Unavailable" : smn.alerts.length
     ? smn.alerts.slice(0, 2).map(a => `${a.level[0].toUpperCase() + a.level.slice(1)} warning for ${a.phenomenon.toLowerCase()}${a.area ? " in " + a.area : ""} (${a.distance_km} km)`).join("; ")
     : "None near the Río de la Plata"]);
+  const g = s.google;
+  if (g && g.hours) {
+    const now = Date.now(), soon = g.hours.filter(h => h.thunder_pct != null &&
+      new Date(h.t) > now - 3600e3 && new Date(h.t) <= now + 12 * 3600e3);
+    const top = soon.reduce((a, h) => !a || h.thunder_pct > a.thunder_pct ? h : a, null);
+    rows.push(["Google forecast (comparison only)", top
+      ? `Thunderstorm chance up to ${top.thunder_pct}% in the next 12 h` + (top.thunder_pct ? ` (${when(top.t)})` : "")
+      : "No thunderstorm chance given"]);
+  }
   const tbody = document.querySelector("#sources tbody");
   tbody.innerHTML = "";
   rows.forEach(([k, v]) => { const tr = tbody.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = v; });
