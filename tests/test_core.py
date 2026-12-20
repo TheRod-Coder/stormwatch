@@ -544,7 +544,7 @@ def test_calibration_nostorm_weights_and_training_runs():
         rows.append({"horizon": "next12", "t0": (start + timedelta(hours=9 * i)).isoformat(),
                      "storm": int(random.random() < x * 0.4), "rules": int(x > 0.6), "signal": x,
                      "src_signal": int(x > 0.6)})
-    model, report = P.train_and_test(rows)
+    model, report = P.train_and_test(rows, learners=("logistic",))      # CI has no scikit-learn
     r = report["next12"]
     assert r["predictor"]["brier_skill"] > 0 and r["reliability"] and "signal" in r["sources"]
     assert "src_signal" not in model["horizons"]["next12"]["names"]
