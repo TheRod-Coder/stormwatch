@@ -59,7 +59,9 @@ jobs:
           PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
         run: |
           pip install -r requirements-train.txt
-          python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results
+          set -o pipefail
+          python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results 2>&1 | tee train.log || {
+            echo "::error title=Training failed::$(tail -12 train.log | tr '\n' ' ' | cut -c1-2500)"; exit 1; }
       - name: Collect satellite lightning history
         if: ${{ inputs.lightning }}
         run: python -m stormwatch.glm_history --start "${{ inputs.start || '2023-01-01' }}" --out results
