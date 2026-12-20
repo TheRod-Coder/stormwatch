@@ -33,9 +33,15 @@ def parse(js):
 
 def fetch_weather(cfg, session=None):
     s = session or requests.Session()
-    r = s.get(FORECAST_URL, timeout=30, params={
-        "latitude": cfg.lat, "longitude": cfg.lon, "timezone": "UTC", "wind_speed_unit": "kmh",
-        "current": ",".join(NOW_VARS), "hourly": ",".join(HOUR_VARS), "forecast_hours": cfg.forecast_hours})
+    for attempt in range(2):                     # Open-Meteo sometimes stalls; one quick retry
+        try:
+            r = s.get(FORECAST_URL, timeout=20, params={
+                "latitude": cfg.lat, "longitude": cfg.lon, "timezone": "UTC", "wind_speed_unit": "kmh",
+                "current": ",".join(NOW_VARS), "hourly": ",".join(HOUR_VARS), "forecast_hours": cfg.forecast_hours})
+            break
+        except requests.Timeout:
+            if attempt == 1:
+                raise
     r.raise_for_status()
     return parse(r.json())
 
