@@ -23,7 +23,10 @@ IEM_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 HIST_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 PREV_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 AIRPORT = {"station": "SUMU", "lat": -34.84, "lon": -56.03}
-MODELS = ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"]
+MODELS = ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"]          # used by the live check
+# Free models we might add. The replay scores each alone and as a fourth voice next to MODELS.
+CANDIDATES = ["ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "meteofrance_arpege_world",
+              "gem_global", "jma_seamless", "cma_grapes_global", "bom_access_global"]
 VARS = ["cape", "lifted_index", "precipitation", "weather_code"]
 WINDOW_H = 3
 
@@ -242,6 +245,31 @@ def upstream_report(u):
     return "\n".join(lines) + "\n"
 
 
+def added_model_report(model_windows_by_lead, storms, windows, rules, base):
+    """For each candidate: the live rule with the current models, then with that candidate added."""
+    lines = ["## Adding one more model to the current three (live rule, any 1 model)", "",
+             "| Lead | Models | Hit rate | False alarms | CSI |", "| --- | --- | --- | --- | --- |"]
+    out = {}
+    for lead, mw in model_windows_by_lead.items():
+        rule = rules[lead]
+        def run(names):
+            counts = defaultdict(int)
+            for n in names:
+                for w, vals in mw[n].items():
+                    if rule_fires(vals, rule):
+                        counts[w] += 1
+            return score({w for w in counts}, storms, windows)
+        have = [m for m in base if m in mw]
+        ref = run(have)
+        out[lead] = {"current": ref}
+        lines.append(f"| {lead} | current three | {ref['pod']:.0%} | {ref['far']:.0%} | {ref['csi']:.2f} |")
+        for c in [m for m in mw if m not in base]:
+            r = run(have + [c])
+            out[lead][c] = r
+            lines.append(f"| {lead} | + {c} | {r['pod']:.0%} | {r['far']:.0%} | {r['csi']:.2f} |")
+    return "\n".join(lines) + "\n", out
+
+
 def model_report(per_model):
     lines = ["## Each model alone (best signal for that model)", "",
              "| Lead | Model | Windows with data | Best signal | Hit rate | False alarms | CSI |",
@@ -260,36 +288,52 @@ def main(argv=None):
     ap.add_argument("--start", default="2023-01-01")
     ap.add_argument("--end", default=(date.today() - timedelta(days=2)).isoformat())
     ap.add_argument("--out", type=Path, default=Path("results"))
+    ap.add_argument("--candidates", action="store_true", help="also score the candidate models")
+    ap.add_argument("--skip-upstream", action="store_true", help="reuse the saved upstream airport results")
     args = ap.parse_args(argv)
     start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
     s = requests.Session()
     s.headers["User-Agent"] = "stormwatch-replay"
 
     storms, windows = fetch_truth(start, end, s)
-    all_results, per_model = {}, {"short": {}, "day1": {}}
+    all_results, per_model, by_lead = {}, {"short": {}, "day1": {}}, {}
     for lead in ("short", "day1"):
         model_windows = {}
-        for m in MODELS:
+        for m in MODELS + (CANDIDATES if args.candidates else []):
             try:
                 model_windows[m] = windows_from_hourly(fetch_model(m, lead, start, end, s))
                 print(f"{lead} {m}: {len(model_windows[m])} windows")
             except requests.RequestException as e:
                 print(f"{lead} {m}: failed ({e})")
-        all_results[lead] = [r for k in (1, 2, 3) if k <= len(model_windows)
-                             for r in evaluate(model_windows, storms, windows, k)]
+        live = {m: w for m, w in model_windows.items() if m in MODELS}
+        by_lead[lead] = model_windows
+        all_results[lead] = [r for k in (1, 2, 3) if k <= len(live)
+                             for r in evaluate(live, storms, windows, k)]
         for m, mw in model_windows.items():
             coverage = {v: sum(1 for w in mw.values() if w[v] is not None) for v in ("cape", "lifted_index", "weather_code")}
             per_model[lead][m] = {"windows": len(mw), "coverage": coverage,
                                   "results": evaluate({m: mw}, storms, windows, 1)}
 
     args.out.mkdir(parents=True, exist_ok=True)
-    try:
-        upstream = upstream_lead(start, end, s)
+    saved = args.out / "upstream.json"
+    if args.skip_upstream and saved.exists() and json.loads(saved.read_text()):
+        upstream = json.loads(saved.read_text())
         up_text = "\n" + upstream_report(upstream)
-    except requests.RequestException as e:
-        upstream, up_text = None, f"\nUpstream replay failed: {e}\n"
+    else:
+        try:
+            upstream = upstream_lead(start, end, s)
+            up_text = "\n" + upstream_report(upstream)
+        except requests.RequestException as e:
+            upstream, up_text = None, f"\nUpstream replay failed: {e}\n"
+    added_text, added = "", None
+    if args.candidates:
+        from .config import Config
+        cfg = Config()
+        added_text, added = added_model_report(by_lead, storms, windows,
+                                               {"short": cfg.ingredients_short, "day1": cfg.ingredients_day1}, MODELS)
+        (args.out / "candidates.json").write_text(json.dumps(added, indent=1))
     (args.out / "replay.md").write_text(report(all_results, storms, windows, start, end)
-                                        + model_report(per_model) + up_text)
+                                        + model_report(per_model) + added_text + up_text)
     (args.out / "upstream.json").write_text(json.dumps(upstream, indent=1))
     (args.out / "replay.json").write_text(json.dumps(all_results, indent=1))
     print((args.out / "replay.md").read_text())
