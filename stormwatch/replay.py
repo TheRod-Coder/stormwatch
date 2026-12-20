@@ -32,9 +32,11 @@ CANDIDATES = ["ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "meteofr
 VARS = ["cape", "lifted_index", "precipitation", "weather_code"]
 # Extra storm ingredients for the predictor (the fixed rules ignore them). Directions are turned into
 # two derived numbers per hour by derive(): wind shear (10 m to 500 hPa) and the flow from the north at 850 hPa.
-EXTRA_VARS = ["convective_inhibition", "dew_point_850hPa", "total_column_integrated_water_vapour",
-              "wind_speed_500hPa", "wind_direction_500hPa", "wind_speed_850hPa", "wind_direction_850hPa",
-              "wind_speed_10m", "wind_direction_10m"]
+# Open-Meteo's archives keep these only for GFS and ICON's latest runs (checked with probe_vars.py, Dec 2026),
+# so the predictor uses them for the next 12 hours from those two models only.
+_WINDS = ["wind_speed_500hPa", "wind_direction_500hPa", "wind_speed_850hPa", "wind_direction_850hPa",
+          "wind_speed_10m", "wind_direction_10m", "dew_point_850hPa", "relative_humidity_700hPa"]
+EXTRA_SHORT = {"gfs_seamless": _WINDS + ["convective_inhibition"], "icon_seamless": _WINDS}
 
 
 def derive(series):
@@ -101,7 +103,7 @@ def fetch_truth(start, end, session):
 def fetch_model(model, lead, start, end, session, extra=False):
     """Hourly forecast values for one model and lead, as {variable: {hour: value}}.
     extra: also the predictor's extra ingredients (derived into shear and northerly flow)."""
-    names = VARS + (EXTRA_VARS if extra else [])
+    names = VARS + (EXTRA_SHORT.get(model, []) if extra and lead == "short" else [])
     out = defaultdict(dict)
     chunk = start
     while chunk <= end:
@@ -124,7 +126,7 @@ def fetch_model(model, lead, start, end, session, extra=False):
                 if x is not None:
                     out[v][t] = x
         chunk = chunk_end + timedelta(days=1)
-    return derive(out) if extra else out
+    return derive(out) if extra and lead == "short" else out
 
 
 def windows_from_hourly(series):

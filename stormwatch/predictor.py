@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import requests
 
-from .replay import DAY1_MODELS, MODELS, WINDOW_H, fetch_model, fetch_truth, window_of, windows_from_hourly
+from .replay import DAY1_MODELS, EXTRA_SHORT, MODELS, WINDOW_H, fetch_model, fetch_truth, window_of, windows_from_hourly
 
 MODEL_FILE = Path(__file__).with_name("predictor_model.json")
 # Airports whose thunder reaches Montevideo about half the time (see results/replay.md), and the rest.
@@ -38,27 +38,30 @@ TEST_FROM = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, micro
 
 # ---------- features (shared by training and the live check) ----------
 
-def model_features(model, windows):
+def model_features(model, windows, extras=False):
     """Squash one model's 3-hour windows over the horizon into four numbers between about 0 and 1."""
     cape = max((w["cape"] for w in windows if w and w["cape"] is not None), default=None)
     li = min((w["lifted_index"] for w in windows if w and w["lifted_index"] is not None), default=None)
     rain = sum(w["precipitation"] for w in windows if w)
     code = any(w and w["weather_code"] is not None and w["weather_code"] >= 95 for w in windows)
+    f = {f"{model}_cape": math.log1p(cape) / 8 if cape else 0.0,
+         f"{model}_instability": min(max(-li, 0), 10) / 10 if li is not None else 0.0,
+         f"{model}_rain": math.log1p(rain) / 3,
+         f"{model}_thunder": 1.0 if code else 0.0}
+    if not extras:
+        return f
+    # Extra ingredients, only where the archives have them (EXTRA_SHORT), so training and live match.
     top = lambda k: max((w[k] for w in windows if w and w.get(k) is not None), default=None)
-    cin = min((w["convective_inhibition"] for w in windows if w and w.get("convective_inhibition") is not None),
-              default=None)
-    shear, north, dew, pwat = top("shear_kmh"), top("north_flow_kmh"), top("dew_point_850hPa"), \
-        top("total_column_integrated_water_vapour")
-    return {f"{model}_cape": math.log1p(cape) / 8 if cape else 0.0,
-            f"{model}_instability": min(max(-li, 0), 10) / 10 if li is not None else 0.0,
-            f"{model}_rain": math.log1p(rain) / 3,
-            f"{model}_thunder": 1.0 if code else 0.0,
-            # Extra ingredients (0 when a model doesn't provide them)
-            f"{model}_shear": min(shear, 120) / 60 if shear is not None else 0.0,
-            f"{model}_north_flow": min(max(north, 0), 80) / 40 if north is not None else 0.0,
-            f"{model}_moisture": (min(max(dew, -10), 25) + 10) / 35 if dew is not None else 0.0,
-            f"{model}_water": min(pwat, 80) / 60 if pwat is not None else 0.0,
-            f"{model}_lid": math.log1p(abs(cin)) / 6 if cin is not None else 0.0}
+    shear, north, dew, rh = top("shear_kmh"), top("north_flow_kmh"), top("dew_point_850hPa"), top("relative_humidity_700hPa")
+    f.update({f"{model}_shear": min(shear, 120) / 60 if shear is not None else 0.0,
+              f"{model}_north_flow": min(max(north, 0), 80) / 40 if north is not None else 0.0,
+              f"{model}_moisture": (min(max(dew, -10), 25) + 10) / 35 if dew is not None else 0.0,
+              f"{model}_mid_humidity": rh / 100 if rh is not None else 0.0})
+    if "convective_inhibition" in EXTRA_SHORT[model]:
+        cin = min((w["convective_inhibition"] for w in windows if w and w.get("convective_inhibition") is not None),
+                  default=None)
+        f[f"{model}_lid"] = math.log1p(abs(cin)) / 6 if cin is not None else 0.0
+    return f
 
 
 def lightning_features(recent, earlier=None):
@@ -99,7 +102,7 @@ def features(horizon, t0, model_windows, thunder_hours=None, pressure_3h=None):
     f = {}
     for m in HORIZON_MODELS[horizon]:
         mw = model_windows.get(m) or {}
-        f.update(model_features(m, [mw.get(s) for s in starts]))
+        f.update(model_features(m, [mw.get(s) for s in starts], extras=horizon == "next12" and m in EXTRA_SHORT))
     day = t0.timetuple().tm_yday / 365.25 * 2 * math.pi
     f["season_sin"], f["season_cos"] = math.sin(day), math.cos(day)
     if horizon == "next12":
