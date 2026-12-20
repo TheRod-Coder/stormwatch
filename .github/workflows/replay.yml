@@ -14,6 +14,10 @@ on:
         description: "Reuse saved upstream airport results"
         type: boolean
         default: false
+      predictor:
+        description: "Build training data and train Stormwatch's own predictor instead"
+        type: boolean
+        default: false
   push:
     branches: [better-storm-predictions]
     paths: ["stormwatch/**", ".github/workflows/replay.yml"]
@@ -33,10 +37,14 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Smoke test the live check (prints only, sends nothing)
-        if: ${{ !inputs.candidates }}
+        if: ${{ !inputs.candidates && !inputs.predictor }}
         run: python -m stormwatch
 
+      - name: Train the predictor
+        if: ${{ inputs.predictor }}
+        run: python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Replay past storms
+        if: ${{ !inputs.predictor }}
         run: |
           python -m stormwatch.replay --start "${{ inputs.start || '2023-01-01' }}" --out results \
             ${{ inputs.candidates && '--candidates' || '' }} ${{ inputs.skip_upstream && '--skip-upstream' || '' }}
@@ -44,6 +52,6 @@ jobs:
         run: |
           git config user.name "stormwatch"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results
+          git add results stormwatch/predictor_model.json 2>/dev/null || git add results
           git commit -m "Replay results $(date -u +%Y-%m-%d) [skip ci]" || exit 0
           git push
