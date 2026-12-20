@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths: ["signup/**", ".github/workflows/signup.yml"]
   workflow_dispatch:
+    inputs:
+      subdomain:
+        description: "Optional: rename the account's workers.dev subdomain first (letters, numbers, dashes)"
+        default: ""
 
 permissions:
   contents: read
@@ -27,26 +31,70 @@ jobs:
             echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (and PUSH_SECRET) as repository secrets first."
             exit 1
           fi
+      - name: Check the token and account
+        run: |
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          v=$(curl -sS -H "$auth" https://api.cloudflare.com/client/v4/user/tokens/verify)
+          a=$(curl -sS -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")
+          w=$(curl -sS -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          echo "::notice title=Cloudflare check::token: $(jq -c '{ok:.success,status:.result.status,errors:.errors}' <<<"$v") | account: $(jq -c '{ok:.success,errors:.errors}' <<<"$a") | account id length: ${#CLOUDFLARE_ACCOUNT_ID} | token looks like a command: $(case "$CLOUDFLARE_API_TOKEN" in *" "*) echo yes;; *) echo no;; esac) | workers subdomain: $(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$w")"
+      - name: Rename the workers.dev subdomain
+        if: ${{ inputs.subdomain != '' }}
+        env:
+          NEW_SUBDOMAIN: ${{ inputs.subdomain }}
+        run: |
+          [[ "$NEW_SUBDOMAIN" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "::error::Invalid subdomain"; exit 1; }
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          put() { curl -sS -X PUT -H "$auth" -H "Content-Type: application/json" --data "{\"subdomain\":\"$NEW_SUBDOMAIN\"}" "$url"; }
+          r=$(put)
+          # Cloudflare only creates a subdomain through the API; renaming means removing the old one first.
+          if jq -e '.errors[]? | select(.code==10036)' <<<"$r" >/dev/null; then
+            curl -sS -X DELETE -H "$auth" "$url" >/dev/null
+            r=$(put)
+          fi
+          echo "::notice title=Rename::$(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$r")"
+          [ "$(jq -r .success <<<"$r")" = "true" ] || exit 1
       - name: Find or create the storage (KV namespace)
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          id=$(curl -fsS -H "$auth" "$api?per_page=100" | jq -r '.result[] | select(.title=="stormwatch-signups") | .id')
+          fail() { echo "::error title=Cloudflare storage::$1: $(jq -c '.errors' <<<"$2" 2>/dev/null || echo "$2" | head -c 500)"; exit 1; }
+          list=$(curl -sS -H "$auth" "$api?per_page=100")
+          [ "$(jq -r '.success' <<<"$list")" = "true" ] || fail "could not list storage" "$list"
+          id=$(jq -r '.result[] | select(.title=="stormwatch-signups") | .id' <<<"$list" | head -1)
           if [ -z "$id" ]; then
-            id=$(curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" \
-              --data '{"title":"stormwatch-signups"}' "$api" | jq -r '.result.id')
+            made=$(curl -sS -X POST -H "$auth" -H "Content-Type: application/json" \
+              --data '{"title":"stormwatch-signups"}' "$api")
+            [ "$(jq -r '.success' <<<"$made")" = "true" ] || fail "could not create storage" "$made"
+            id=$(jq -r '.result.id' <<<"$made")
           fi
+          echo "KV namespace: $id"
           sed -i "s/KV_NAMESPACE_ID/$id/" signup/wrangler.toml
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Deploy
         working-directory: signup
-        run: npx --yes wrangler@4 deploy
+        run: |
+          # Show wrangler's error as a notice too, so it can be read without opening the logs.
+          set +e
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" != "0" ]; then
+            echo "::error title=Deploy failed::$(grep -v '^\s*$' deploy.log | tail -25 | sed 's/\x1b\[[0-9;]*m//g' | tr '\n' ' ' | cut -c1-3000)"
+            exit 1
+          fi
       - name: Set the token the storm check uses to read sign-ups
         working-directory: signup
         run: |
           python3 -c "import hashlib,os;print(hashlib.sha256(('stormwatch-list:'+os.environ['PUSH_SECRET']).encode()).hexdigest())" \
             | npx --yes wrangler@4 secret put LIST_TOKEN
-      - name: Show the address
-        run: echo "::notice title=Sign-up service::$(scripts/signup_url.sh)"
+      - name: Check that it answers
+        run: |
+          url=$(scripts/signup_url.sh)
+          token=$(python3 -c "import hashlib,os;print(hashlib.sha256(('stormwatch-list:'+os.environ['PUSH_SECRET']).encode()).hexdigest())")
+          sleep 10   # a new secret can take a few seconds to reach the worker
+          n=$(curl -fsS -H "Authorization: Bearer $token" "$url/subscriptions" | jq length)
+          echo "::notice title=Sign-up service::$url is live, $n phone(s) signed up"
