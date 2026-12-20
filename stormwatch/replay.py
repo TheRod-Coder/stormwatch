@@ -51,11 +51,15 @@ def parse_metar_csv(text):
 
 
 def fetch_truth(start, end, session):
-    r = session.get(IEM_URL, timeout=300, params={
+    for attempt in range(6):          # IEM answers 429 when busy; wait and retry
+      r = session.get(IEM_URL, timeout=300, params={
         "station": AIRPORT["station"], "data": "wxcodes", "tz": "Etc/UTC", "format": "onlycomma",
         "latlon": "no", "missing": "M", "report_type": [3, 4],
         "year1": start.year, "month1": start.month, "day1": start.day,
         "year2": end.year, "month2": end.month, "day2": end.day})
+      if r.status_code != 429:
+          break
+      time.sleep(30 * (attempt + 1))
     r.raise_for_status()
     return parse_metar_csv(r.text)
 
