@@ -90,6 +90,19 @@ python -m pytest -q tests
 `python -m stormwatch.replay --start 2023-01-01 --out results` (or run the "Storm replay" workflow).
 It needs Open-Meteo's archive APIs and Iowa State's METAR archive.
 
+## Stormwatch's own predictor
+
+`stormwatch/predictor.py` learns one percentage for "storm in the next 12 hours" and one for "tomorrow" from past
+storms: thunder at Carrasco, satellite lightning within 20 km, and ⛈️ taps in the app. Its inputs are the forecast
+models, extra storm ingredients from GFS and ICON (moisture, shear, northerly flow), upstream airports, Carrasco's
+pressure and satellite lightning movement. It tries a logistic regression and boosted decision trees and keeps the
+one that tests better on the most recent year. Results: `results/predictor.md`. It is shown on the page; alerts still
+use the fixed rules.
+
+- Retrained on the 3rd of each month by the "Monthly predictor retraining" workflow, which keeps the old model if
+  the new one tests clearly worse. It can also be run by hand from the Actions tab.
+- Once there are enough 🐕 taps, it also learns when your dog tends to get nervous.
+
 ## Known limits and guesses
 
 - All thresholds in `stormwatch/config.py` are first guesses until we replay past storms.
