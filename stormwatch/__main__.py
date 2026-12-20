@@ -172,7 +172,8 @@ def main(argv=None):
     season = safe("season", fetch_season, errors)
     forecast = safe("forecast", lambda: fetch_forecast(cfg), errors)
     lightning = safe("lightning", lambda: fetch_lightning(cfg), errors)
-    ingredients = safe("ingredients", lambda: fetch_ingredients(cfg), errors)
+    prev_ing = previous_block(args.previous, "ingredients")
+    ingredients = safe("ingredients", lambda: fetch_ingredients(cfg, previous=prev_ing), errors)
     upstream = safe("upstream", lambda: fetch_upstream(cfg), errors)
     satellite = safe("satellite", lambda: fetch_satellite(cfg), errors)
     smn = safe("smn", lambda: fetch_smn(cfg), errors)
@@ -202,7 +203,8 @@ def main(argv=None):
                                                     "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {
         "models": ingredients["models"],
-        "windows": [{"start": w["start"].isoformat(), "models": w["models"]} for w in ingredients["windows"]]}
+        "windows": [{"start": w["start"].isoformat(), "models": w["models"]} for w in ingredients["windows"]],
+        "extras": ingredients.get("extras")}
 
     status["weather"] = None if not weather else {
         "now": weather["now"], "calm": weather["calm"],

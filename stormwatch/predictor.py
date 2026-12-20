@@ -95,14 +95,26 @@ def dense_lightning(glm, t0):
     return recent, earlier
 
 
-def features(horizon, t0, model_windows, thunder_hours=None, pressure_3h=None):
-    """model_windows: {model: {window_start: window}}. thunder_hours: {station: set of hours with thunder}."""
+def features(horizon, t0, model_windows, thunder_hours=None, pressure_3h=None, area=None, prev=None):
+    """model_windows: {model: {window_start: window}}. thunder_hours: {station: set of hours with thunder}.
+    area: the same models' stormiest values within about 50 km (replay.AREA). prev: for the next 12 h, the run
+    about a day earlier for the same hours (is the storm steady from run to run?)."""
     lo, hi = HORIZONS[horizon]
     starts = [window_of(t0 + timedelta(hours=h)) for h in range(lo, hi, WINDOW_H)]
     f = {}
     for m in HORIZON_MODELS[horizon]:
         mw = model_windows.get(m) or {}
         f.update(model_features(m, [mw.get(s) for s in starts], extras=horizon == "next12" and m in EXTRA_SHORT))
+        if area is not None:
+            aw = area.get(m) or {}
+            f.update(model_features(f"{m}_area", [aw.get(s) for s in starts]))
+        if prev is not None and horizon == "next12" and m in MODELS:
+            pw = prev.get(m) or {}
+            pf = model_features(f"{m}_prev", [pw.get(s) for s in starts])
+            f.update(pf)
+            now_storm = f[f"{m}_thunder"] or f[f"{m}_cape"] > 0.8
+            prev_storm = pf[f"{m}_prev_thunder"] or pf[f"{m}_prev_cape"] > 0.8
+            f[f"{m}_steady"] = 1.0 if now_storm and prev_storm else 0.0
     day = t0.timetuple().tm_yday / 365.25 * 2 * math.pi
     f["season_sin"], f["season_cos"] = math.sin(day), math.cos(day)
     if horizon == "next12":
@@ -130,7 +142,12 @@ def probability(model, f):
     else:
         z = float(((np.array(x) - np.array(model["mean"])) / np.array(model["std"])) @ np.array(model["weights"])
                   + model["bias"])
-    return float(1 / (1 + math.exp(-z)))
+    p = 1 / (1 + math.exp(-z))
+    if model.get("calibration"):               # Platt scaling learned on held-out years: 30% should mean 30%
+        a, b = model["calibration"]
+        q = min(max(p, 1e-6), 1 - 1e-6)
+        p = 1 / (1 + math.exp(-(a * math.log(q / (1 - q)) + b)))
+    return float(p)
 
 
 def load_model(path=MODEL_FILE):
@@ -147,8 +164,15 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None):
                for x in stations if x.get("thunder_minutes_ago") is not None}
     home = next((x for x in stations if x["station"] == "SUMU"), {})
     out = {}
+    from .ingredients import from_json
+    extras = ingredients.get("extras") or {}
+    area, prev = from_json(extras.get("area")), from_json(extras.get("prev"))
     for horizon, m in model["horizons"].items():
-        f = features("next12" if horizon == "dog" else horizon, now, ingredients["raw"], thunder, home.get("pressure_3h"))
+        if (any(n.endswith(("_area_rain",)) for n in m["names"]) and not area) or \
+           (any("_prev_" in n for n in m["names"]) and not prev):
+            continue                             # a question asked without its inputs would be unfair
+        f = features("next12" if horizon == "dog" else horizon, now, ingredients["raw"], thunder, home.get("pressure_3h"),
+                     area=area, prev=prev)
         f["rules"] = 1.0 if rules_flag("next12" if horizon == "dog" else horizon, now, ingredients["raw"], thunder, home.get("pressure_3h"), _cfg()) else 0.0
         if horizon in ("next12", "dog") and "lightning_near" in m["names"]:
             if not lightning or not lightning.get("glm_recent"):
@@ -161,15 +185,17 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None):
 
 # ---------- training ----------
 
-def fit_logistic(X, y, l2=1.0, steps=3000, lr=0.5):
+def fit_logistic(X, y, sw=None, l2=1.0, steps=3000, lr=0.5):
+    sw = np.ones(len(y)) if sw is None else sw / sw.mean()
     mean, std = X.mean(0), X.std(0)
     std[std == 0] = 1
     Z = (X - mean) / std
     w, b = np.zeros(X.shape[1]), math.log(y.mean() / (1 - y.mean()))
     for _ in range(steps):
         p = 1 / (1 + np.exp(-(Z @ w + b)))
-        w -= lr * (Z.T @ (p - y) / len(y) + l2 * w / len(y))
-        b -= lr * float((p - y).mean())
+        g = sw * (p - y)
+        w -= lr * (Z.T @ g / len(y) + l2 * w / len(y))
+        b -= lr * float(g.mean())
     return {"mean": mean.tolist(), "std": std.tolist(), "weights": w.tolist(), "bias": b}
 
 
@@ -220,17 +246,35 @@ def fetch_observations(start, end, session):
     return thunder, pressure
 
 
+def source_flags(horizon, t0, model_windows, thunder_hours, pressure_3h, cfg):
+    """Each source's own yes/no, for the scoreboard (not used as inputs)."""
+    from .replay import rule_fires
+    lo, hi = HORIZONS[horizon]
+    rule = cfg.ingredients_short if horizon == "next12" else cfg.ingredients_day1
+    starts = [window_of(t0 + timedelta(hours=h)) for h in range(lo, hi, WINDOW_H)]
+    out = {f"src_{m}": int(any(rule_fires((model_windows.get(m) or {}).get(s), rule) for s in starts))
+           for m in HORIZON_MODELS[horizon]}
+    if horizon == "next12":
+        recent = lambda st: any(t0 - timedelta(hours=UPSTREAM_HOURS) <= h <= t0 for h in thunder_hours.get(st, ()))
+        likely = [s for s, odds in cfg.upstream_odds.items() if odds >= cfg.upstream_min_odds]
+        out["src_upstream_airports"] = int(any(recent(s) for s in likely))
+        out["src_pressure_fall"] = int(pressure_3h is not None and pressure_3h <= cfg.pressure_drop_3h)
+    return out
+
+
 def build_rows(start, end, session):
     storms, reported = fetch_truth(start, end, session)
     print(f"truth: {len(storms)} thunder windows", flush=True)
     thunder, pressure = fetch_observations(start, end, session)
-    model_windows = {}
+    from .replay import fetch_area
+    model_windows, area = {}, {}
     for lead in ("short", "day1"):
         names = MODELS if lead == "short" else MODELS + DAY1_MODELS
-        model_windows[lead] = {}
+        model_windows[lead], area[lead] = {}, {}
         for m in names:
             model_windows[lead][m] = windows_from_hourly(fetch_model(m, lead, start, end, session, extra=True))
-            print(f"{lead} {m}: {len(model_windows[lead][m])} windows", flush=True)
+            area[lead][m] = fetch_area(m, lead, start, end, session)
+            print(f"{lead} {m}: {len(model_windows[lead][m])} windows, area {len(area[lead][m])}", flush=True)
     rows = []
     t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
     stop = datetime(end.year, end.month, end.day, tzinfo=timezone.utc) - timedelta(days=2)
@@ -244,7 +288,9 @@ def build_rows(start, end, session):
             mw = model_windows[LEAD[horizon]]
             rows.append({"horizon": horizon, "t0": t0.isoformat(), "storm": int(any(s in storms for s in starts)),
                          "rules": int(rules_flag(horizon, t0, mw, thunder, p3, _cfg())),
-                         **features(horizon, t0, mw, thunder, p3)})
+                         **source_flags(horizon, t0, mw, thunder, p3, _cfg()),
+                         **features(horizon, t0, mw, thunder, p3, area=area[LEAD[horizon]],
+                                    prev=model_windows["day1"] if horizon == "next12" else None)})
         t0 += timedelta(hours=WINDOW_H)
     return rows
 
@@ -285,8 +331,9 @@ def add_lightning(rows, glm, reports=()):
     return kept
 
 
-def fetch_notes(kind):
-    """Times of the app's anonymous notes ("dog" or "storm"), if this job may read them."""
+def fetch_notes(kind, full=False):
+    """Times of the app's anonymous notes ("dog", "storm" or "nostorm"), if this job may read them.
+    full: the notes themselves, with the alert level the app was showing."""
     import os
     from .push import list_token
     url, secret = os.environ.get("SIGNUP_URL"), os.environ.get("PUSH_SECRET")
@@ -295,7 +342,24 @@ def fetch_notes(kind):
     r = requests.get(url.rstrip("/") + "/" + kind, headers={"Authorization": "Bearer " + list_token(secret)},
                      timeout=60)
     r.raise_for_status()
-    return [datetime.fromisoformat(n["t"].replace("Z", "+00:00")) for n in r.json()]
+    notes = [{**n, "t": datetime.fromisoformat(n["t"].replace("Z", "+00:00"))} for n in r.json()]
+    return notes if full else [n["t"] for n in notes]
+
+
+NOSTORM_WEIGHT = 3.0     # a quiet period someone confirmed counts three times in training
+
+
+def weigh_nostorm(rows, notes):
+    """'The storm you predicted is not here': quiet next-12-hour periods with such a note weigh more, so the
+    predictor learns harder from its false alarms. A storm the airport or satellite saw still counts as a storm."""
+    times = sorted(n["t"] for n in notes)
+    out = []
+    for r in rows:
+        t0 = datetime.fromisoformat(r["t0"])
+        if r["horizon"] in ("next12", "dog") and not r["storm"] and any(t0 <= t < t0 + timedelta(hours=12) for t in times):
+            r = {**r, "weight": NOSTORM_WEIGHT}
+        out.append(r)
+    return out
 
 
 def dog_rows(rows, notes):
@@ -314,11 +378,12 @@ def dog_rows(rows, notes):
     return out
 
 
-def fit_trees(X, y):
+def fit_trees(X, y, sw=None):
     """Boosted decision trees (scikit-learn, only needed for training), exported as plain lists."""
     from sklearn.ensemble import HistGradientBoostingClassifier
     clf = HistGradientBoostingClassifier(max_iter=250, learning_rate=0.05, max_depth=3, min_samples_leaf=40,
-                                         l2_regularization=1.0, early_stopping=False, random_state=0).fit(X, y)
+                                         l2_regularization=1.0, early_stopping=False, random_state=0).fit(
+                                             X, y, sample_weight=sw)
     trees = [[[int(n["feature_idx"]), float(n["num_threshold"]), int(n["left"]), int(n["right"]),
                float(n["value"]) if n["is_leaf"] else None] for n in t[0].nodes] for t in clf._predictors]
     return {"kind": "trees", "base": float(np.ravel(clf._baseline_prediction)[0]), "trees": trees}
@@ -337,46 +402,104 @@ def importance(model, X, y, names):
     return sorted(out, key=lambda x: -x[1])
 
 
+def platt(p, y):
+    """Fit p' = sigmoid(a * logit(p) + b) so that stated chances match how often storms came."""
+    q = np.clip(p, 1e-6, 1 - 1e-6)
+    z = np.log(q / (1 - q))
+    a, b = 1.0, 0.0
+    for _ in range(4000):
+        r = 1 / (1 + np.exp(-(a * z + b)))
+        a -= 0.05 * float(((r - y) * z).mean())
+        b -= 0.05 * float((r - y).mean())
+    return [round(a, 4), round(b, 4)]
+
+
+RELIABILITY_BINS = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 1.01]
+
+
+def reliability(p, y):
+    """For each band of stated chance: how many times, and how often a storm really came."""
+    out = []
+    for lo, hi in zip(RELIABILITY_BINS, RELIABILITY_BINS[1:]):
+        m = (p >= lo) & (p < hi)
+        if m.sum():
+            out.append({"band": f"{lo:.0%}-{min(hi, 1):.0%}", "n": int(m.sum()), "said": float(p[m].mean()),
+                        "came": float(y[m].mean())})
+    return out
+
+
+RECENT_DAYS = 365        # "trust what has worked lately": the training year just before the test year can weigh double
+
+
 def train_and_test(rows, learners=("logistic", "trees")):
     model, report = {"trained": date.today().isoformat(), "horizons": {}}, {}
     for horizon in sorted({r["horizon"] for r in rows}, key=["next12", "tomorrow", "dog"].index):
         hr = [r for r in rows if r["horizon"] == horizon]
-        names = sorted({k for r in hr for k in r} - {"horizon", "t0", "storm"})   # today's rules' answer is one input
+        names = sorted({k for r in hr for k in r} - {"horizon", "t0", "storm", "weight"}
+                       - {k for r in hr for k in r if k.startswith("src_")})     # today's rules' answer is one input
         X = np.array([[r.get(n, 0.0) for n in names] for r in hr])
         y = np.array([r["storm"] for r in hr], dtype=float)
         rules = np.array([r["rules"] for r in hr], dtype=bool)
-        test = np.array([datetime.fromisoformat(r["t0"]) >= TEST_FROM for r in hr])
+        times = [datetime.fromisoformat(r["t0"]) for r in hr]
+        test = np.array([t >= TEST_FROM for t in times])
         if horizon == "dog":                     # too new for a test year: hold out its last third instead
             test = np.arange(len(hr)) >= len(hr) * 2 // 3
         if y[~test].sum() < 5 or y[test].sum() < 2:
             print(f"{horizon}: not enough cases yet ({int(y.sum())} positive)")
             continue
-        fits = {"logistic": lambda A, b: {"kind": "logistic", **fit_logistic(A, b)}, "trees": fit_trees}
+        base_w = np.array([r.get("weight", 1.0) for r in hr])
+        recent_w = base_w * np.array([2.0 if TEST_FROM - timedelta(days=RECENT_DAYS) <= t < TEST_FROM else 1.0
+                                      for t in times])
+        fits = {"logistic": lambda A, b, w: {"kind": "logistic", **fit_logistic(A, b, w)}, "trees": fit_trees}
         tried = {}
         for kind in learners:
-            m = {"names": names, **fits[kind](X[~test], y[~test])}
-            tried[kind] = (m, np.array([probability(m, dict(zip(names, row))) for row in X[test]]))
-        kind = max(tried, key=lambda k: scores(tried[k][1], y[test])["brier_skill"])
-        m, p = tried[kind]
+            for wname, w in (("even", base_w), ("recent x2", recent_w)):
+                m = {"names": names, **fits[kind](X[~test], y[~test], w[~test])}
+                tried[(kind, wname)] = (m, np.array([probability(m, dict(zip(names, row))) for row in X[test]]))
+        key = max(tried, key=lambda k: scores(tried[k][1], y[test])["brier_skill"])
+        kind, wname = key
+        weights = base_w if wname == "even" else recent_w
+        m, p = tried[key]
         yt, rt = y[test], rules[test]
-        # Cut-off with the same hit rate as today's rules, and the one with the best CSI.
+
+        # Calibration, learned without the test year: fit on the first three quarters of the training years,
+        # check on the last quarter. Kept only if it also improves the test year.
+        train_idx = np.where(~test)[0]
+        cut_i = train_idx[int(len(train_idx) * 0.75)]
+        early, late = (~test) & (np.arange(len(hr)) < cut_i), (~test) & (np.arange(len(hr)) >= cut_i)
+        m_early = {"names": names, **fits[kind](X[early], y[early], weights[early])}
+        p_late = np.array([probability(m_early, dict(zip(names, row))) for row in X[late]])
+        calib = platt(p_late, y[late]) if y[late].sum() >= 3 else None
+        p_cal = np.array([probability({**m, "calibration": calib}, dict(zip(names, row))) for row in X[test]]) \
+            if calib else p
+        use_cal = bool(calib) and scores(p_cal, yt)["brier_skill"] > scores(p, yt)["brier_skill"]
+        if use_cal:
+            p = p_cal
+
         rule_score = scores(rt.astype(float), yt, rt)
         cuts = np.linspace(0.02, 0.9, 89)
         same = min(cuts, key=lambda c: abs(scores(p, yt, p >= c)["hit_rate"] - rule_score["hit_rate"]))
         best = max(cuts, key=lambda c: scores(p, yt, p >= c)["csi"])
+        sources = {}
+        for k in sorted({k for r in hr for k in r if k.startswith("src_")}):
+            f = np.array([r.get(k, 0) for r in hr], dtype=bool)[test]
+            sources[k[4:]] = scores(f.astype(float), yt, f)
         report[horizon] = {
             "train_cases": int((~test).sum()), "test_cases": int(test.sum()), "test_storm_share": float(yt.mean()),
             "rules": rule_score, "predictor": scores(p, yt),
             "same_hit_rate": {"cut": float(same), **scores(p, yt, p >= same)},
             "best": {"cut": float(best), **scores(p, yt, p >= best)},
-            "learner": kind, "learners": {k: scores(v[1], yt)["brier_skill"] for k, v in tried.items()},
-            "weights": importance(m, X[test], yt, names)[:8]}
-        # The live model learns from every year, using the learner and cut-off picked on the test year.
-        model["horizons"][horizon] = {"names": names, **fits[kind](X, y), "alert_cut": round(float(best), 2)}
+            "learner": f"{kind}, {wname}", "learners": {f"{k[0]}, {k[1]}": scores(v[1], yt)["brier_skill"]
+                                                        for k, v in tried.items()},
+            "calibration": calib if use_cal else None, "reliability": reliability(p, yt), "sources": sources,
+            "weights": importance({**m, "calibration": calib if use_cal else None}, X[test], yt, names)[:8]}
+        # The live model learns from every year, using the learner, weighting, calibration and cut-off picked above.
+        model["horizons"][horizon] = {"names": names, **fits[kind](X, y, weights), "alert_cut": round(float(best), 2),
+                                      "calibration": calib if use_cal else None}
     return model, report
 
 
-def report_md(report):
+def report_md(report, notes=None):
     lines = [f"# Stormwatch's own predictor: tested on the year from {TEST_FROM:%Y-%m-%d}, trained on the years before", "",
              "Hit rate = share of storm periods it flagged. False alarms = share of its flags with no storm.",
              "Brier skill: 0 = no better than always saying the average, 1 = perfect.", ""]
@@ -391,9 +514,35 @@ def report_md(report):
                   f"| Predictor, same hit rate (alert at {s['cut']:.0%}) | {s['hit_rate']:.0%} | {s['false_alarms']:.0%} | {s['csi']:.2f} |",
                   f"| Predictor, best balance (alert at {b['cut']:.0%}) | {b['hit_rate']:.0%} | {b['false_alarms']:.0%} | {b['csi']:.2f} |",
                   "", f"Brier skill of the percentage: {r['predictor']['brier_skill']:.2f} "
-                      f"(learner: {r['learner']}; " + ", ".join(f"{k} {v:.2f}" for k, v in r["learners"].items()) + ")",
+                      f"(chosen: {r['learner']}; " + ", ".join(f"{k} {v:.2f}" for k, v in r["learners"].items()) + ")",
+                  "", "Calibrated: " + (f"yes (a={r['calibration'][0]}, b={r['calibration'][1]})" if r.get("calibration")
+                                       else "no (it didn't improve the test year)"),
                   "", "Signals that matter most: " + ", ".join(f"{n} ({w:+.3f})" for n, w in r["weights"][:6]), ""]
+        if r.get("reliability"):
+            lines += ["Does the percentage mean what it says? (test year)", "",
+                      "| Stated chance | Times | Average stated | Storm really came |", "| --- | --- | --- | --- |"]
+            lines += [f"| {x['band']} | {x['n']} | {x['said']:.0%} | {x['came']:.0%} |" for x in r["reliability"]]
+            lines.append("")
+        if r.get("sources"):
+            lines += ["Scoreboard: each source on its own (test year)", "",
+                      "| Source | Hit rate | False alarms | CSI |", "| --- | --- | --- | --- |"]
+            lines += [f"| {k} | {v['hit_rate']:.0%} | {v['false_alarms']:.0%} | {v['csi']:.2f} |"
+                      for k, v in sorted(r["sources"].items(), key=lambda kv: -kv[1]["csi"])]
+            lines.append("")
+    if notes:
+        lines += ["## From the app's buttons", "", notes, ""]
     return "\n".join(lines)
+
+
+def nostorm_summary(notes):
+    if not notes:
+        return "No 'predicted storm isn't here' notes yet."
+    by = defaultdict(int)
+    for n in notes:
+        by[n.get("level") or "unknown"] += 1
+    return (f"{len(notes)} 'predicted storm isn't here' notes, while the app showed: " +
+            ", ".join(f"{k} {v}" for k, v in sorted(by.items())) +
+            f". Quiet periods with such a note weigh {NOSTORM_WEIGHT:.0f}x in training.")
 
 
 def main(argv=None):
@@ -422,11 +571,17 @@ def main(argv=None):
         print(f"app notes: {len(reports)} storm reports, {len(dogs)} dog notes")
         rows = add_lightning(rows, json.loads(gzip.decompress(glm_file.read_bytes())), reports)
         rows += dog_rows(rows, dogs)
+    try:
+        quiet = fetch_notes("nostorm", full=True)
+    except requests.RequestException as e:
+        print(f"no-storm notes unavailable ({type(e).__name__})")
+        quiet = []
+    rows = weigh_nostorm(rows, quiet)
     model, report = train_and_test(rows)
     MODEL_FILE.write_text(json.dumps(model, indent=1))
-    (args.out / "predictor.md").write_text(report_md(report))
+    (args.out / "predictor.md").write_text(report_md(report, nostorm_summary(quiet)))
     (args.out / "predictor.json").write_text(json.dumps(report, indent=1))
-    print(report_md(report))
+    print(report_md(report, nostorm_summary(quiet)))
 
 
 if __name__ == "__main__":

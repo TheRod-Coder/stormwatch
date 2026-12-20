@@ -5,9 +5,10 @@
 //   POST   /unsubscribe    from the web app only: forget it
 //   GET    /subscriptions  for the storm check only (needs LIST_TOKEN): every saved subscription
 //   DELETE /subscriptions  for the storm check only: drop one that the push service says is gone
-//   POST   /dog, /storm    from the web app only: "my dog is nervous now" or "storm here now"
-//                          (an anonymous phone id and the time, no location)
-//   GET    /dog, /storm    for training only (needs LIST_TOKEN): every saved note of that kind
+//   POST   /dog, /storm, /nostorm   from the web app only: "my dog is nervous now", "storm here now" or
+//                          "the storm you predicted is not here" (an anonymous phone id, the time and the
+//                          alert level the app was showing; no location)
+//   GET    /dog, /storm, /nostorm   for training only (needs LIST_TOKEN): every saved note of that kind
 
 const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/,
   /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
@@ -55,16 +56,17 @@ async function handle(request, env) {
       return reply({ ok: true });
     }
 
-    const kind = { "/dog": "dog", "/storm": "storm" }[url.pathname];
+    const kind = { "/dog": "dog", "/storm": "storm", "/nostorm": "nostorm" }[url.pathname];
     if (kind && request.method === "POST") {
       if (request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return reply({ error: "not allowed" }, 403);
-      const { id } = await request.json().catch(() => ({}));
+      const { id, level } = await request.json().catch(() => ({}));
       if (typeof id !== "string" || !/^[a-z0-9]{8,40}$/.test(id)) return reply({ error: "bad id" }, 400);
       const phone = (await sha256("dog:" + id)).slice(0, 16);
       if (await env.SUBS.get(kind + "last:" + phone) !== null) return reply({ ok: true, repeat: true });   // one per 10 min
       const now = new Date().toISOString().slice(0, 16) + "Z";
       await env.SUBS.put(kind + "last:" + phone, "1", { expirationTtl: 600 });
-      await env.SUBS.put(`${kind}:${phone}:${now}`, "", { expirationTtl: 3 * 365 * 86400 });
+      const shown = ["clear", "watch", "warning", "imminent"].includes(level) ? level : "";
+      await env.SUBS.put(`${kind}:${phone}:${now}`, "", { expirationTtl: 3 * 365 * 86400, metadata: { level: shown } });
       return reply({ ok: true });
     }
     if (kind && request.method === "GET") {
@@ -77,7 +79,7 @@ async function handle(request, env) {
         const page = await env.SUBS.list({ prefix: kind + ":", cursor });
         for (const k of page.keys) {
           const m = k.name.match(/^[a-z]+:([^:]+):(.+)$/);
-          if (m) notes.push({ phone: m[1], t: m[2] });
+          if (m) notes.push({ phone: m[1], t: m[2], level: (k.metadata && k.metadata.level) || "" });
         }
         cursor = page.list_complete ? undefined : page.cursor;
       } while (cursor);
