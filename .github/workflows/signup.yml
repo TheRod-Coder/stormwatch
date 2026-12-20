@@ -44,9 +44,15 @@ jobs:
           NEW_SUBDOMAIN: ${{ inputs.subdomain }}
         run: |
           [[ "$NEW_SUBDOMAIN" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "::error::Invalid subdomain"; exit 1; }
-          r=$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
-            --data "{\"subdomain\":\"$NEW_SUBDOMAIN\"}" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          put() { curl -sS -X PUT -H "$auth" -H "Content-Type: application/json" --data "{\"subdomain\":\"$NEW_SUBDOMAIN\"}" "$url"; }
+          r=$(put)
+          # Cloudflare only creates a subdomain through the API; renaming means removing the old one first.
+          if jq -e '.errors[]? | select(.code==10036)' <<<"$r" >/dev/null; then
+            curl -sS -X DELETE -H "$auth" "$url" >/dev/null
+            r=$(put)
+          fi
           echo "::notice title=Rename::$(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$r")"
           [ "$(jq -r .success <<<"$r")" = "true" ] || exit 1
       - name: Find or create the storage (KV namespace)
