@@ -550,8 +550,20 @@ async function showAlerts() {
 
 // With the sign-up service, the phone signs itself up: no codes to copy.
 async function signUp(code, path = "/subscribe") {
-  const r = await fetch(window.SIGNUP_URL.replace(/\/$/, "") + path, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: code });
+  // Read the service address fresh, in case the app kept an old copy of config.js.
+  try {
+    const cfg = await fetch("config.js?t=" + Date.now(), { cache: "no-store" }).then(r => r.text());
+    const m = cfg.match(/SIGNUP_URL\s*=\s*"([^"]+)"/);
+    if (m) window.SIGNUP_URL = m[1];
+  } catch {}
+  const url = window.SIGNUP_URL.replace(/\/$/, "") + path;
+  let r;
+  try {
+    // Plain text, so the browser sends it directly (no extra permission check first).
+    r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain" }, body: code, cache: "no-store" });
+  } catch (e) {
+    throw new Error(`${e.message} (${new URL(url).host})`);
+  }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
 }
 

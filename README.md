@@ -119,4 +119,4 @@ One-time setup:
 4. Run the **Sign-up service** workflow, then the **Web page** workflow (Actions tab → Run workflow).
 
 The service only accepts sign-ups from the Stormwatch page, only real push addresses (Apple, Google,
-Mozilla, Microsoft), and at most 2000 phones. It stores nothing but each phone's push address.
+Mozilla, Microsoft), and at most 1000 phones. It stores nothing but each phone's push address.

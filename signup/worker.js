@@ -8,10 +8,20 @@
 
 const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/,
   /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
-const MAX_SUBSCRIPTIONS = 2000;
+const MAX_SUBSCRIPTIONS = 1000;   // also the most one KV list call returns
 
 export default {
   async fetch(request, env) {
+    try {
+      return await handle(request, env);
+    } catch (e) {          // answer with CORS headers, so the app shows the error instead of "Load failed"
+      return new Response(JSON.stringify({ error: "server error: " + (e && e.message || e) }), { status: 500,
+        headers: { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN, "Content-Type": "application/json" } });
+    }
+  },
+};
+
+async function handle(request, env) {
     const url = new URL(request.url);
     const cors = {
       "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN,
@@ -35,8 +45,8 @@ export default {
         return reply({ ok: true });
       }
       if (await env.SUBS.get(key) === null) {
-        const { keys } = await env.SUBS.list({ prefix: "sub:", limit: MAX_SUBSCRIPTIONS });
-        if (keys.length >= MAX_SUBSCRIPTIONS) return reply({ error: "sign-ups are full" }, 503);
+        const page = await env.SUBS.list({ prefix: "sub:", limit: MAX_SUBSCRIPTIONS });
+        if (page.keys.length >= MAX_SUBSCRIPTIONS) return reply({ error: "sign-ups are full" }, 503);
       }
       await env.SUBS.put(key, JSON.stringify(sub));
       return reply({ ok: true });
@@ -67,8 +77,7 @@ export default {
       }
     }
     return reply({ error: "not found" }, 404, {});
-  },
-};
+}
 
 async function readSubscription(request) {
   const text = await request.text();

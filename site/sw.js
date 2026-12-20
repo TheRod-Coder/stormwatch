@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
-const CACHE = "stormwatch-v6";
+const CACHE = "stormwatch-v7";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
 
