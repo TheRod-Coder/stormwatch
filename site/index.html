@@ -364,6 +364,8 @@ function drawNow(s) {
   if (up && up.wind_kt != null) parts.push(say(`Carrasco airport reports ${Math.round(up.wind_kt * 1.852)} km/h`,
       `el aeropuerto de Carrasco marca ${Math.round(up.wind_kt * 1.852)} km/h`) +
     (up.wind_dir ? say(` from the ${compass(up.wind_dir)}`, ` del ${compass(up.wind_dir)}`) : ""));
+  if (n.observed_at) parts.push(say(`sky and temperature as reported by Carrasco airport at ${when(n.observed_at)}`,
+      `cielo y temperatura según el aeropuerto de Carrasco a las ${when(n.observed_at)}`));
   $("now-detail").textContent = parts.join(", ") + "." +
     (w.from ? say(` (From ${when(w.from)}; the newest update didn't load.)`, ` (Del ${when(w.from)}; la última actualización no cargó.)`) : "");
   if (n.wind_dir != null) $("now-detail").insertAdjacentHTML("afterbegin", arrow(n.wind_dir) + " ");
@@ -669,6 +671,19 @@ function calmFrom(hours) {
   return next ? { now: false, next_start: t(next.s), next_end: t(next.e), open_ended: next.open } : { now: false };
 }
 
+// The forecast's "now" is a model guess. Near Carrasco airport, its latest report says what is really happening.
+function observedNow(n, s, loc) {
+  const up = (s.upstream && s.upstream.stations || []).find(x => x.station === "SUMU");
+  if (!n || !up || up.sky_code == null || !up.last_report) return n;
+  if (Date.now() - new Date(up.last_report) > 100 * 60000 || km(loc, up) > 40) return n;
+  const out = { ...n, code: up.sky_code, observed_at: up.last_report };
+  if (up.temp_c != null && n.temp != null) {
+    if (n.feels_like != null) out.feels_like = n.feels_like + up.temp_c - n.temp;
+    out.temp = up.temp_c;
+  }
+  return out;
+}
+
 async function localWeather(loc) {
   const vars = "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m";
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&timezone=UTC&wind_speed_unit=kmh` +
@@ -691,7 +706,7 @@ async function load() {
     const s = await r.json();
     const loc = myLoc();
     if (loc) {
-      try { s.weather = await localWeather(loc); s.here = loc; }
+      try { s.weather = await localWeather(loc); s.here = loc; s.weather.now = observedNow(s.weather.now, s, loc); }
       catch { $("loc-note").textContent = say("Weather for your location didn't load; showing Montevideo.", "No cargó el tiempo de tu ubicación; se muestra Montevideo."); }
     }
     render(s);
