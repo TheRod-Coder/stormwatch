@@ -42,7 +42,16 @@ jobs:
           node-version: "22"
       - name: Deploy
         working-directory: signup
-        run: npx --yes wrangler@4 deploy
+        run: |
+          # Show wrangler's error as a notice too, so it can be read without opening the logs.
+          set +e
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" != "0" ]; then
+            echo "::error title=Deploy failed::$(grep -v '^\s*$' deploy.log | tail -25 | sed 's/\x1b\[[0-9;]*m//g' | tr '\n' ' ' | cut -c1-3000)"
+            exit 1
+          fi
       - name: Set the token the storm check uses to read sign-ups
         working-directory: signup
         run: |
