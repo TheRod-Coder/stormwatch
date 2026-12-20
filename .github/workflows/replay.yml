@@ -22,6 +22,9 @@ on:
         description: "Collect satellite lightning history for the predictor instead"
         type: boolean
         default: false
+      task:
+        description: "Other job: probe (archive variables), dense-lightning (lightning every 10 min)"
+        default: ""
   push:
     branches: [better-storm-predictions]
     paths: ["stormwatch/**", ".github/workflows/replay.yml"]
@@ -32,7 +35,7 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -41,17 +44,35 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Smoke test the live check (prints only, sends nothing)
-        if: ${{ !inputs.candidates && !inputs.predictor && !inputs.lightning }}
+        if: ${{ !inputs.candidates && !inputs.predictor && !inputs.lightning && !inputs.task }}
         run: python -m stormwatch
 
+      - name: Find the sign-up service (for the app's storm and dog notes)
+        if: ${{ inputs.predictor }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "SIGNUP_URL=$(scripts/signup_url.sh)" >> "$GITHUB_ENV"
       - name: Train the predictor
         if: ${{ inputs.predictor }}
-        run: python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results
+        env:
+          PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
+        run: |
+          pip install -r requirements-train.txt
+          set -o pipefail
+          python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results 2>&1 | tee train.log || {
+            echo "::error title=Training failed::$(tail -12 train.log | tr '\n' ' ' | cut -c1-2500)"; exit 1; }
       - name: Collect satellite lightning history
         if: ${{ inputs.lightning }}
         run: python -m stormwatch.glm_history --start "${{ inputs.start || '2023-01-01' }}" --out results
+      - name: Probe archive variables
+        if: ${{ inputs.task == 'probe' }}
+        run: python -m stormwatch.probe_vars
+      - name: Collect dense lightning history
+        if: ${{ inputs.task == 'dense-lightning' }}
+        run: python -m stormwatch.glm_dense --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Replay past storms
-        if: ${{ !inputs.predictor && !inputs.lightning }}
+        if: ${{ !inputs.predictor && !inputs.lightning && !inputs.task }}
         run: |
           python -m stormwatch.replay --start "${{ inputs.start || '2023-01-01' }}" --out results \
             ${{ inputs.candidates && '--candidates' || '' }} ${{ inputs.skip_upstream && '--skip-upstream' || '' }}

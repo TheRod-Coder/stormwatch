@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from .replay import DAY1_MODELS, MODELS, VARS, rule_fires, windows_from_hourly
+from .replay import DAY1_MODELS, EXTRA_SHORT, MODELS, VARS, derive, rule_fires, windows_from_hourly
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -15,11 +15,12 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 def fetch_model(cfg, model, session):
     r = session.get(FORECAST_URL, timeout=30, params={
         "latitude": cfg.lat, "longitude": cfg.lon, "timezone": "UTC", "models": model,
-        "hourly": ",".join(VARS), "forecast_hours": cfg.forecast_hours})
+        "hourly": ",".join(VARS + EXTRA_SHORT.get(model, [])), "forecast_hours": cfg.forecast_hours})
     r.raise_for_status()
     hourly = r.json()["hourly"]
     times = [datetime.fromisoformat(t).replace(tzinfo=timezone.utc) for t in hourly["time"]]
-    return {v: {t: x for t, x in zip(times, hourly.get(v) or []) if x is not None} for v in VARS}
+    names = VARS + EXTRA_SHORT.get(model, [])
+    return derive({v: {t: x for t, x in zip(times, hourly.get(v) or []) if x is not None} for v in names})
 
 
 def signals(model_windows, cfg, now):

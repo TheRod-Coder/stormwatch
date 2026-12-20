@@ -341,10 +341,13 @@ function drawOwn(s) {
   const pc = x => x ? `${Math.round(x.chance * 100)}%` : "–";
   $("own-main").textContent = say(`${pc(p.next12)} next 12 h · ${pc(p.tomorrow)} tomorrow`,
                                   `${pc(p.next12)} próximas 12 h · ${pc(p.tomorrow)} mañana`);
+  if (p.dog) $("own-main").textContent += say(` · 🐕 ${pc(p.dog)}`, ` · 🐕 ${pc(p.dog)}`);
   const high = [p.next12, p.tomorrow].some(x => x && x.chance >= x.alert_at);
   $("own-detail").textContent = (high ? say("Above its storm alert level. ", "Por encima de su nivel de alerta. ") : "") +
-    say("Chance of thunder at Carrasco, learned from 2023 to 2026 storms. Tomorrow means 12 to 36 h from now.",
-        "Probabilidad de truenos en Carrasco, aprendida de las tormentas de 2023 a 2026. Mañana = de 12 a 36 h desde ahora.");
+    say("Chance of a storm over Montevideo, learned from past storms and retrained every month. Tomorrow means 12 to 36 h from now." +
+        (p.dog ? " 🐕 is the chance your dog gets nervous in the next 12 h, learned from your taps." : ""),
+        "Probabilidad de tormenta sobre Montevideo, aprendida de tormentas pasadas y reentrenada cada mes. Mañana = de 12 a 36 h desde ahora." +
+        (p.dog ? " 🐕 es la probabilidad de que tu perro se ponga nervioso en las próximas 12 h, aprendida de tus toques." : ""));
 }
 
 function drawNow(s) {

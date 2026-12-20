@@ -380,7 +380,6 @@ def test_meteofrance_counts_only_for_the_day_ahead():
 def test_predictor_features_and_live_chances():
     from datetime import datetime, timedelta, timezone
     from stormwatch import predictor as P
-    from stormwatch.glm_history import per_file_counts
     now = datetime(2026, 12, 20, 3, tzinfo=timezone.utc)
     stormy = {"cape": 2000.0, "lifted_index": -4.0, "precipitation": 8.0, "weather_code": 95}
     raw = {m: {P.window_of(now + timedelta(hours=h)): stormy for h in range(0, 48, 3)}
@@ -397,9 +396,9 @@ def test_predictor_features_and_live_chances():
     up = {"stations": [{"station": "SUMU", "thunder_minutes_ago": None, "pressure_3h": -1.0}]}
     no_light = P.live_chances({"raw": raw}, up, now, model=model)
     assert "next12" not in no_light and no_light["tomorrow"]["chance"] > 0.7
-    counts = per_file_counts([-34.8, -33.0], [-56.1, -58.5], 2, CFG)
-    assert counts == {"near": 0.5, "mid": 0.5}
-    both = P.live_chances({"raw": raw}, up, now, model=model, lightning={"per_file": counts})
+    recent = {"rings": [0.5, 0, 0, 0.5], "mean_km": 150.0}
+    both = P.live_chances({"raw": raw}, up, now, model=model,
+                          lightning={"glm_recent": recent, "glm_earlier": {"rings": [0, 0, 0, 1], "mean_km": 300.0}})
     assert 0 < both["next12"]["chance"] < 1
 
 
@@ -422,3 +421,10 @@ def test_fill_from_previous(tmp_path):
     status = {"weather": None}
     fill_from_previous(status, path, now)
     assert status["weather"] is None                          # too old to stand in
+
+
+def test_retrain_guard():
+    from stormwatch.retrain_guard import worse
+    old = {"next12": {"predictor": {"brier_skill": 0.40}}, "tomorrow": {"predictor": {"brier_skill": 0.30}}}
+    new = {"next12": {"predictor": {"brier_skill": 0.39}}, "tomorrow": {"predictor": {"brier_skill": 0.20}}}
+    assert worse(old, new) == ["tomorrow"] and worse({}, new) == []
