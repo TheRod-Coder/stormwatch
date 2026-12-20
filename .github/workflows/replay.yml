@@ -47,9 +47,19 @@ jobs:
         if: ${{ !inputs.candidates && !inputs.predictor && !inputs.lightning && !inputs.task }}
         run: python -m stormwatch
 
+      - name: Find the sign-up service (for the app's storm and dog notes)
+        if: ${{ inputs.predictor }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "SIGNUP_URL=$(scripts/signup_url.sh)" >> "$GITHUB_ENV"
       - name: Train the predictor
         if: ${{ inputs.predictor }}
-        run: python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results
+        env:
+          PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
+        run: |
+          pip install -r requirements-train.txt
+          python -m stormwatch.predictor --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Collect satellite lightning history
         if: ${{ inputs.lightning }}
         run: python -m stormwatch.glm_history --start "${{ inputs.start || '2023-01-01' }}" --out results

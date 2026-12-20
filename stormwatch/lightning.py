@@ -153,10 +153,33 @@ def fetch_lightning(cfg, now=None, session=None):
     e_lat, e_lon, e_files = fetch_window(now - timedelta(minutes=e1), now - timedelta(minutes=e0), cfg, s)
     minutes_apart = (e0 + e1) / 2 - cfg.recent_minutes / 2
     storms = track(clusters(r_lat, r_lon, cfg), clusters(e_lat, e_lon, cfg), minutes_apart, cfg)
-    from .glm_history import per_file_counts         # same counting as the predictor's training data
     return {"as_of": now, "files": r_files + e_files, "recent_flashes": int(len(r_lat)), "storms": storms,
-            "per_file": per_file_counts(a_lat, a_lon, r_files, cfg),
+            **predictor_lightning(a_lat, a_lon, r_files, now, cfg, s),
             **strike_summary(a_lat, a_lon, age, cfg)}
+
+
+def predictor_lightning(lat, lon, files, now, cfg, session):
+    """Lightning counted the way the predictor learned it (glm_dense.py): rings per 20-second file over the
+    last 30 minutes, and six single files 40 to 90 minutes ago."""
+    from .glm_dense import ring_counts
+    from .predictor import summarise_samples
+    out = {"glm_recent": None, "glm_earlier": None}
+    if files:
+        c = ring_counts(lat, lon, cfg)
+        out["glm_recent"] = {"rings": [n / files for n in c[:4]], "mean_km": c[4] if c[4] >= 0 else None}
+    try:
+        marks = [now - timedelta(minutes=m) for m in range(40, 91, 10)]
+        hours = {m.replace(minute=0, second=0, microsecond=0) for m in marks}
+        keys = [(file_start(k), k) for h in sorted(hours) for k in list_keys(h, session)]
+        keys = [x for x in keys if x[0]]
+        picked = {min(keys, key=lambda x: abs((x[0] - m).total_seconds()))[1] for m in marks} if keys else set()
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            blobs = list(pool.map(lambda k: download(k, session), sorted(picked)))
+        samples = [ring_counts(*read_flashes(b), cfg) for b in blobs]
+        out["glm_earlier"] = summarise_samples(samples)
+    except (requests.RequestException, ET.ParseError):
+        pass
+    return out
 
 
 def strike_summary(lat, lon, age, cfg):

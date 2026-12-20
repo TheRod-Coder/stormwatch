@@ -73,11 +73,16 @@ def main(argv=None):
     ap.add_argument("--start", default="2023-01-01")
     ap.add_argument("--end", default=(date.today() - timedelta(days=1)).isoformat())
     ap.add_argument("--out", type=Path, default=Path("results"))
+    ap.add_argument("--update", action="store_true", help="keep the saved history and only add newer hours")
     args = ap.parse_args(argv)
+    saved = args.out / "glm_dense.json.gz"
+    out = json.loads(gzip.decompress(saved.read_bytes())) if args.update and saved.exists() else {}
+    if out:
+        args.start = (datetime.fromisoformat(max(out)) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:00")
     cfg = Config()
     s = requests.Session()
     s.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=48))
-    start = datetime.fromisoformat(args.start).replace(tzinfo=timezone.utc)
+    start = datetime.fromisoformat(args.start).replace(tzinfo=timezone.utc, minute=0)
     end = datetime.fromisoformat(args.end).replace(tzinfo=timezone.utc)
     hours = []
     while start < end:
@@ -89,7 +94,6 @@ def main(argv=None):
             for j in range(0, len(hours), 200):
                 yield from pool.map(lambda h: fetch_hour(h, s), hours[j:j + 200])
 
-    out = {}
     for i, samples in enumerate(batches()):
         for mark, blob in samples:
             try:
@@ -100,7 +104,7 @@ def main(argv=None):
         if i % 1000 == 0:
             print(f"{hours[i]:%Y-%m-%d}: {len(out)} samples", flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "glm_dense.json.gz").write_bytes(gzip.compress(json.dumps(out).encode()))
+    saved.write_bytes(gzip.compress(json.dumps(out, sort_keys=True).encode()))
     print(f"saved {len(out)} samples from {len(hours)} hours")
 
 

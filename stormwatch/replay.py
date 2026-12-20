@@ -30,6 +30,35 @@ DAY1_MODELS = ["meteofrance_arpege_world"]
 # Free models we might add. The replay scores each alone and as a fourth voice next to MODELS.
 CANDIDATES = ["ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "meteofrance_arpege_world", "gem_global"]
 VARS = ["cape", "lifted_index", "precipitation", "weather_code"]
+# Extra storm ingredients for the predictor (the fixed rules ignore them). Directions are turned into
+# two derived numbers per hour by derive(): wind shear (10 m to 500 hPa) and the flow from the north at 850 hPa.
+EXTRA_VARS = ["convective_inhibition", "dew_point_850hPa", "total_column_integrated_water_vapour",
+              "wind_speed_500hPa", "wind_direction_500hPa", "wind_speed_850hPa", "wind_direction_850hPa",
+              "wind_speed_10m", "wind_direction_10m"]
+
+
+def derive(series):
+    """Replace raw wind speeds and directions with shear and northerly flow (km/h), hour by hour."""
+    import math
+    out = {k: v for k, v in series.items() if not k.startswith("wind_")}
+    uv = lambda spd, d: (-spd * math.sin(math.radians(d)), -spd * math.cos(math.radians(d)))
+    get = lambda name: series.get(name) or {}
+    s500, d500, s10, d10 = get("wind_speed_500hPa"), get("wind_direction_500hPa"), get("wind_speed_10m"), get("wind_direction_10m")
+    s850, d850 = get("wind_speed_850hPa"), get("wind_direction_850hPa")
+    shear, north = {}, {}
+    for t in s500:
+        if t in d500 and t in s10 and t in d10:
+            u1, v1 = uv(s10[t], d10[t])
+            u2, v2 = uv(s500[t], d500[t])
+            shear[t] = math.hypot(u2 - u1, v2 - v1)
+    for t in s850:
+        if t in d850:
+            north[t] = -uv(s850[t], d850[t])[1]          # positive when the wind blows from the north
+    if shear:
+        out["shear_kmh"] = shear
+    if north:
+        out["north_flow_kmh"] = north
+    return out
 WINDOW_H = 3
 
 
@@ -69,8 +98,10 @@ def fetch_truth(start, end, session):
 
 # ---------- forecasts ----------
 
-def fetch_model(model, lead, start, end, session):
-    """Hourly forecast values for one model and lead, as {variable: {hour: value}}."""
+def fetch_model(model, lead, start, end, session, extra=False):
+    """Hourly forecast values for one model and lead, as {variable: {hour: value}}.
+    extra: also the predictor's extra ingredients (derived into shear and northerly flow)."""
+    names = VARS + (EXTRA_VARS if extra else [])
     out = defaultdict(dict)
     chunk = start
     while chunk <= end:
@@ -79,7 +110,7 @@ def fetch_model(model, lead, start, end, session):
         url = HIST_URL if lead == "short" else PREV_URL
         params = {"latitude": AIRPORT["lat"], "longitude": AIRPORT["lon"], "timezone": "UTC",
                   "models": model, "start_date": chunk.isoformat(), "end_date": chunk_end.isoformat(),
-                  "hourly": ",".join(v + suffix for v in VARS)}
+                  "hourly": ",".join(v + suffix for v in names)}
         for attempt in range(4):
             r = session.get(url, params=params, timeout=300)
             if r.status_code != 429:
@@ -88,12 +119,12 @@ def fetch_model(model, lead, start, end, session):
         r.raise_for_status()
         hourly = r.json()["hourly"]
         times = [datetime.fromisoformat(t).replace(tzinfo=timezone.utc) for t in hourly["time"]]
-        for v in VARS:
+        for v in names:
             for t, x in zip(times, hourly.get(v + suffix) or []):
                 if x is not None:
                     out[v][t] = x
         chunk = chunk_end + timedelta(days=1)
-    return out
+    return derive(out) if extra else out
 
 
 def windows_from_hourly(series):
@@ -104,10 +135,10 @@ def windows_from_hourly(series):
             w = agg[window_of(t)]
             if v == "precipitation":
                 w[v] += x
-            elif v == "lifted_index":
-                w[v] = x if w[v] is None else min(w[v], x)
+            elif v in ("lifted_index", "convective_inhibition"):
+                w[v] = x if w.get(v) is None else min(w[v], x)
             else:
-                w[v] = x if w[v] is None else max(w[v], x)
+                w[v] = x if w.get(v) is None else max(w[v], x)
     return dict(agg)
 
 
