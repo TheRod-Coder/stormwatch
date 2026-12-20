@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths: ["signup/**", ".github/workflows/signup.yml"]
   workflow_dispatch:
+    inputs:
+      subdomain:
+        description: "Optional: rename the account's workers.dev subdomain first (letters, numbers, dashes)"
+        default: ""
 
 permissions:
   contents: read
@@ -34,6 +38,17 @@ jobs:
           a=$(curl -sS -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")
           w=$(curl -sS -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
           echo "::notice title=Cloudflare check::token: $(jq -c '{ok:.success,status:.result.status,errors:.errors}' <<<"$v") | account: $(jq -c '{ok:.success,errors:.errors}' <<<"$a") | account id length: ${#CLOUDFLARE_ACCOUNT_ID} | token looks like a command: $(case "$CLOUDFLARE_API_TOKEN" in *" "*) echo yes;; *) echo no;; esac) | workers subdomain: $(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$w")"
+      - name: Rename the workers.dev subdomain
+        if: ${{ inputs.subdomain != '' }}
+        env:
+          NEW_SUBDOMAIN: ${{ inputs.subdomain }}
+        run: |
+          [[ "$NEW_SUBDOMAIN" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "::error::Invalid subdomain"; exit 1; }
+          r=$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"subdomain\":\"$NEW_SUBDOMAIN\"}" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          echo "::notice title=Rename::$(jq -c '{ok:.success,errors:.errors,sub:(.result.subdomain // null)}' <<<"$r")"
+          [ "$(jq -r .success <<<"$r")" = "true" ] || exit 1
       - name: Find or create the storage (KV namespace)
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
