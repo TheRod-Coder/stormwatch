@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
-const CACHE = "stormwatch-v5";
+const CACHE = "stormwatch-v6";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
 
@@ -13,7 +13,9 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;           // outlook and map tiles: straight to the network
-  e.respondWith(fetch(e.request).then(r => {             // network first, so updates show up at once
+  // Network first, and past the browser's own cache (GitHub Pages lets it keep files for 10 minutes),
+  // so a new version of the page shows up on the next open.
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => {
     const copy = r.clone();
     caches.open(CACHE).then(c => c.put(e.request, copy));
     return r;
