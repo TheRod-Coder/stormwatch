@@ -22,6 +22,9 @@ on:
         description: "Collect satellite lightning history for the predictor instead"
         type: boolean
         default: false
+      task:
+        description: "Other job: probe (archive variables), dense-lightning (lightning every 10 min)"
+        default: ""
   push:
     branches: [better-storm-predictions]
     paths: ["stormwatch/**", ".github/workflows/replay.yml"]
@@ -32,7 +35,7 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -41,7 +44,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Smoke test the live check (prints only, sends nothing)
-        if: ${{ !inputs.candidates && !inputs.predictor && !inputs.lightning }}
+        if: ${{ !inputs.candidates && !inputs.predictor && !inputs.lightning && !inputs.task }}
         run: python -m stormwatch
 
       - name: Train the predictor
@@ -50,8 +53,14 @@ jobs:
       - name: Collect satellite lightning history
         if: ${{ inputs.lightning }}
         run: python -m stormwatch.glm_history --start "${{ inputs.start || '2023-01-01' }}" --out results
+      - name: Probe archive variables
+        if: ${{ inputs.task == 'probe' }}
+        run: python -m stormwatch.probe_vars
+      - name: Collect dense lightning history
+        if: ${{ inputs.task == 'dense-lightning' }}
+        run: python -m stormwatch.glm_dense --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Replay past storms
-        if: ${{ !inputs.predictor && !inputs.lightning }}
+        if: ${{ !inputs.predictor && !inputs.lightning && !inputs.task }}
         run: |
           python -m stormwatch.replay --start "${{ inputs.start || '2023-01-01' }}" --out results \
             ${{ inputs.candidates && '--candidates' || '' }} ${{ inputs.skip_upstream && '--skip-upstream' || '' }}
