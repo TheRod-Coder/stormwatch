@@ -62,7 +62,7 @@ def build_status(cfg, season, forecast, lightning, result, errors, now):
         "lightning": None if not lightning else {
             "as_of": lightning["as_of"].isoformat(), "recent_flashes": lightning["recent_flashes"],
             "strikes": lightning.get("strikes", []), "strike_count": lightning.get("strike_count", 0),
-            "nearest_strike": lightning.get("nearest_strike"),
+            "nearest_strike": lightning.get("nearest_strike"), "growth": lightning.get("growth"),
             "storms": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in s.items()}
                        for s in lightning["storms"][:20]],
         },
@@ -185,14 +185,16 @@ def main(argv=None):
     if weather:
         spans = storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), datetime.now(timezone.utc))
         weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))
+    predictor = safe("predictor", lambda: live_chances(ingredients, upstream, datetime.now(timezone.utc),
+                                                       lightning=lightning), errors)
     result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice)
+                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
     result_es = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                       satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, lang="es")
+                       satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor, lang="es")
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["lines_es"] = result_es["lines"]
-    status["predictor"] = safe("predictor", lambda: live_chances(ingredients, upstream, now, lightning=lightning), errors)
+    status["predictor"] = predictor
     status["satellite"] = satellite
     status["smn"] = smn
     status["metoffice"] = metoffice
