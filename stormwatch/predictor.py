@@ -203,10 +203,12 @@ def load_model(path=MODEL_FILE):
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def live_chances(ingredients, upstream, now, model=None, lightning=None, air=None, rain=None, gauges=None):
+def live_chances(ingredients, upstream, now, model=None, lightning=None, air=None, rain=None, gauges=None,
+                 inputs=None):
     """The predictor's chances from the live check's own data, or None before it has been trained.
     air: airmass.fetch_airmass's answer. rain: smn_wrf.live_features' answer. gauges: inumet.fetch_inumet's
-    answer. Without one of them, a question that needs it is answered by its basic model."""
+    answer. Without one of them, a question that needs it is answered by its basic model.
+    inputs: a dict to fill with the values each answer was made from, so that a jump can be explained afterwards."""
     added = {**(air_features(air) if air else {}), **(rain or {}),
              **(rain_inputs(gauges["rain_3h_mm"]) if gauges and gauges.get("rain_3h_mm") else {})}
     model = model or load_model()
@@ -238,6 +240,8 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None, air=Non
             f.update(lightning_features(lightning["glm_recent"], lightning.get("glm_earlier")))
         f.update(added)
         p = probability(m, f)
+        if inputs is not None:
+            inputs[horizon] = {n: round(float(f.get(n, 0.0)), 3) for n in m["names"]}
         out[horizon] = {"chance": round(p, 3), "alert_at": m["alert_cut"], **({"basic": True} if basic else {})}
     return {"trained": model["trained"], **out}
 
@@ -493,6 +497,17 @@ MIN_CATCH = {"next12": 0.70}
 RECENT_DAYS = 365        # "trust what has worked lately": the training year just before the test year can weigh double
 
 
+# An input that was hardly ever set can't be learned from, and one odd week can teach it backwards: "ECMWF forecasts
+# thunder", set in 9 of 11,552 cases, once lowered the storm chance sharply. Such inputs are left out of training.
+MIN_SEEN = 200
+
+
+def too_rare(rows, names):
+    """Inputs that are not always zero, but are set in fewer than MIN_SEEN cases (5% of them for a small question)."""
+    need = min(MIN_SEEN, 0.05 * len(rows))
+    return [n for n in names if 0 < sum(1 for r in rows if r.get(n)) < need]
+
+
 def fit_question(horizon, hr, names, learners):
     """Try the learners on one question with these inputs. Returns (live model, test report), or None if too few cases."""
     X = np.array([[r.get(n, 0.0) for n in names] for r in hr])
@@ -573,10 +588,13 @@ def train_and_test(rows, learners=("logistic", "trees", "blend")):
         if horizon == "dog" and added:           # few cases: keep to the inputs that are always there
             names, added = [n for n in names if n not in added], []
         full = [r for r in hr if all(n in r for n in added)]
+        rare = too_rare(full, names)
+        names, added = [n for n in names if n not in rare], [n for n in added if n not in rare]
         fitted = fit_question(horizon, full, names, learners)
         if not fitted:
             continue
         model["horizons"][horizon], report[horizon] = fitted
+        report[horizon]["too_rare"] = rare
         if added:                                # same moments without the added sources: the backup, and a fair comparison
             plain = [n for n in names if n not in added]
             backup = fit_question(horizon, full, plain, learners)
@@ -609,6 +627,7 @@ def report_md(report, notes=None):
                       f"(chosen: {r['learner']}; " + ", ".join(f"{k} {v:.2f}" for k, v in r["learners"].items()) + ")",
                   "", "Calibrated: " + (f"yes (a={r['calibration'][0]}, b={r['calibration'][1]})" if r.get("calibration")
                                        else "no (it didn't improve the test year)"),
+                  *(["", "Left out, set too rarely to learn from: " + ", ".join(r["too_rare"])] if r.get("too_rare") else []),
                   "", "Signals that matter most: " + ", ".join(f"{n} ({w:+.3f})" for n, w in r["weights"][:6]), ""]
         if r.get("reliability"):
             lines += ["Does the percentage mean what it says? (test year)", "",

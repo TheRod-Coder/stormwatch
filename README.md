@@ -126,10 +126,15 @@ use the fixed rules.
 - Their history is in `results/airmass.json.gz`, `results/smn_wrf.json.gz` and `results/inumet.json.gz`; the monthly retraining adds the newest.
 - Checked and left out (Dec 2026): Blitzortung (its terms ban storm warning systems); INPE's LightningCast maps (Brazil;
   promising, but republishing needs INPE's permission); INPE's Canguçu radar (only reaches northeast Uruguay).
+- Inputs set in fewer than about 200 past cases (such as "ECMWF forecasts thunder", 9 cases) are left out: too few to
+  learn from, and one had learned to lower the storm chance.
+- The inputs behind the live chances are in `status.json` (`predictor_inputs`), and when the next-12-hours chance moves
+  by 10 points or more between checks, `log.jsonl` records which inputs changed.
 - Once there are enough 🐕 taps, it also learns when your dog tends to get nervous.
 - Forecasting math it uses (Dec 2026):
   - **Area check**: each model's stormiest values at four points about 50 km away (`replay.AREA`), because models
     often put a storm tens of km off.
+    These are reused for up to an hour, and fetched again as soon as a new model run arrives.
   - **Run-to-run check**: for the next 12 h, the run about a day earlier for the same hours, and whether both
     show the storm.
   - **Calibration**: Platt scaling learned without the test year, kept only if it improves the test year, so a

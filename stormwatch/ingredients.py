@@ -3,6 +3,8 @@
 Per 3-hour window, a model signals a storm when it forecasts thunder itself, or shows storm energy
 (CAPE) or instability (lifted index) together with enough rain. Each model provides different
 variables, so the rule uses whatever it has. See results/replay.md for how the thresholds were picked."""
+import json
+import zlib
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -11,7 +13,8 @@ from .replay import (DAY1_MODELS, EXTRA_SHORT, MODELS, PREV_URL, VARS, area_poin
                      parse_points, rule_fires, windows_from_hourly)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-EXTRAS_EVERY = timedelta(minutes=60)     # the area check and the previous run change only with new model runs
+EXTRAS_EVERY = timedelta(minutes=60)     # how long the area check and the previous run are reused at most
+EXTRAS_AT_LEAST = timedelta(minutes=10)  # and at least, even when model runs arrive one after another
 
 
 def fetch_area(cfg, model, session):
@@ -40,12 +43,26 @@ def from_json(windows):
     return {m: {datetime.fromisoformat(t): w for t, w in ws.items()} for m, ws in (windows or {}).items()}
 
 
-def fetch_extras(cfg, session, now, previous=None):
-    """Area and previous-run windows, refreshed hourly (reused from the last outlook in between) to stay well
-    inside Open-Meteo's free daily limit."""
+def run_marks(model_windows, now):
+    """A short mark per model and upcoming window (3 to 36 h ahead), which changes when a new model run comes in."""
+    return {m: {t.isoformat(): zlib.crc32(json.dumps(w, sort_keys=True).encode()) for t, w in ws.items()
+                if timedelta(0) < t - now < timedelta(hours=36)} for m, ws in model_windows.items()}
+
+
+def new_run(old, new):
+    return any(t in old.get(m, {}) and old[m][t] != mark for m, ws in new.items() for t, mark in ws.items())
+
+
+def fetch_extras(cfg, session, now, previous=None, model_windows=None):
+    """Area and previous-run windows. Reused from the last outlook for up to an hour to stay well inside
+    Open-Meteo's free daily limit, but fetched again as soon as a new model run shows up at home: on 2026-12-22 the
+    storm chance said 50% for half an hour, not 80%, because it mixed new home forecasts with old ones around it."""
     old = (previous or {}).get("extras")
-    if old and now - datetime.fromisoformat(old["at"]) < EXTRAS_EVERY:
-        return old
+    marks = run_marks(model_windows or {}, now)
+    if old:
+        age = now - datetime.fromisoformat(old["at"])
+        if age < EXTRAS_AT_LEAST or (age < EXTRAS_EVERY and not new_run(old.get("runs") or {}, marks)):
+            return old
     area, prev = {}, {}
     for m in MODELS + DAY1_MODELS:
         try:
@@ -59,7 +76,7 @@ def fetch_extras(cfg, session, now, previous=None):
             pass
     if not area and not prev:
         return old
-    return {"at": now.isoformat(), "area": to_json(area), "prev": to_json(prev)}
+    return {"at": now.isoformat(), "runs": marks, "area": to_json(area), "prev": to_json(prev)}
 
 
 def fetch_model(cfg, model, session):
@@ -99,6 +116,6 @@ def fetch_ingredients(cfg, session=None, now=None, previous=None):
         raise RuntimeError("no model data: " + "; ".join(failed))
     sig = signals(model_windows, cfg, now)
     return {"models": sorted(model_windows), "failed": failed, "raw": model_windows,
-            "extras": fetch_extras(cfg, s, now, previous),
+            "extras": fetch_extras(cfg, s, now, previous, model_windows),
             "windows": [{"start": w, "models": ms} for w, ms in sig.items()
                         if (w - now).total_seconds() > -3 * 3600]}

@@ -117,11 +117,15 @@ def safe_assess(sources, cfg, errors):
     raise RuntimeError("outlook failed: " + first)
 
 
-def previous_block(path, key):
+def previous_status(path):
     try:
-        return json.loads(path.read_text()).get(key) if path else None
+        return json.loads(path.read_text()) if path else {}
     except (OSError, ValueError):
-        return None
+        return {}
+
+
+def previous_block(path, key):
+    return previous_status(path).get(key)
 
 
 def fill_from_previous(status, path, now):
@@ -144,7 +148,16 @@ def fill_from_previous(status, path, now):
                                     if datetime.fromisoformat(h["t"]) + timedelta(hours=1) > now]
 
 
-def append_log(path, status, now, keep_days=120):
+def predictor_jump(status, previous, least=0.1):
+    """When the predictor's next-12-hours chance moved a lot since the last check: which inputs changed, [before, now]."""
+    now, was = (((s or {}).get("predictor") or {}).get("next12") or {} for s in (status, previous))
+    if now.get("chance") is None or was.get("chance") is None or abs(now["chance"] - was["chance"]) < least:
+        return None
+    a, b = (((s.get("predictor_inputs") or {}).get("next12") or {}) for s in (previous, status))
+    return {n: [a[n], b[n]] for n in b if n in a and abs(a[n] - b[n]) >= 0.01} or None
+
+
+def append_log(path, status, now, keep_days=120, previous=None):
     """One row per run, to compare sources later."""
     storms = (status.get("lightning") or {}).get("storms") or []
     etas = [s["eta_hours"] for s in storms if s.get("eta_hours") is not None]
@@ -161,6 +174,9 @@ def append_log(path, status, now, keep_days=120):
                                     default=None),
            "tomorrow_max_12h": max_within(status.get("tomorrow"), now),
            "own_12h": ((status.get("predictor") or {}).get("next12") or {}).get("chance")}
+    jump = predictor_jump(status, previous)
+    if jump:
+        row["own_changed"] = jump
     cutoff = (now - timedelta(days=keep_days)).isoformat()
     rows = []
     if path.exists():
@@ -226,8 +242,10 @@ def main(argv=None):
     rain = safe("smn_wrf", lambda: live_features(smn_wrf, datetime.now(timezone.utc)), errors)
     prev_inumet = previous_block(args.previous, "inumet")
     inumet = safe("inumet", lambda: fetch_inumet(cfg, previous=prev_inumet), errors)
+    predictor_inputs = {}
     predictor = safe("predictor", lambda: live_chances(ingredients, upstream, datetime.now(timezone.utc),
-                                                       lightning=lightning, air=air, rain=rain, gauges=inumet),
+                                                       lightning=lightning, air=air, rain=rain, gauges=inumet,
+                                                       inputs=predictor_inputs),
                      errors)
     sources = dict(season=season, forecast=forecast, lightning=lightning, ingredients=ingredients, upstream=upstream,
                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
@@ -236,6 +254,7 @@ def main(argv=None):
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["lines_es"] = result_es["lines"]
     status["predictor"] = predictor
+    status["predictor_inputs"] = predictor_inputs
     status["satellite"] = satellite
     status["smn"] = smn
     status["metoffice"] = metoffice
@@ -257,7 +276,7 @@ def main(argv=None):
         fill_from_previous(status, args.previous, now)
 
     if args.log:
-        append_log(args.log, status, now)
+        append_log(args.log, status, now, previous=previous_status(args.previous))
 
     if args.state:
         state = json.loads(args.state.read_text()) if args.state.exists() else {}

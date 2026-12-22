@@ -11,28 +11,30 @@ Brier skill: 0 = no better than always saying the average, 1 = perfect.
 | | Hit rate | False alarms | CSI |
 | --- | --- | --- | --- |
 | Today's rules | 79% | 60% | 0.36 |
-| Predictor, same hit rate (alert at 15%) | 80% | 49% | 0.45 |
-| Predictor, best balance (alert at 21%) | 76% | 43% | 0.48 |
-| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 29%) | 70% | 42% | 0.47 |
+| Predictor, same hit rate (alert at 16%) | 79% | 49% | 0.45 |
+| Predictor, best balance (alert at 25%) | 73% | 41% | 0.48 |
+| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 29%) | 71% | 42% | 0.47 |
 
 Brier skill without those sources, same moments: 0.46
 
 Brier skill of the percentage: 0.49 (chosen: blend, recent x2; logistic, even 0.46, logistic, recent x2 0.46, trees, even 0.45, trees, recent x2 0.45, blend, even 0.48, blend, recent x2 0.48)
 
-Calibrated: yes (a=0.8147, b=-0.2097)
+Calibrated: yes (a=0.8348, b=-0.1567)
 
-Signals that matter most: icon_seamless_area_rain (+0.031), thunder_home (+0.029), gfs_seamless_mid_humidity (+0.027), icon_seamless_prev_rain (+0.023), lightning_near (+0.022), air_clear_near (+0.020)
+Left out, set too rarely to learn from: ecmwf_ifs025_area_thunder, ecmwf_ifs025_thunder, gfs_seamless_area_thunder, gfs_seamless_thunder
+
+Signals that matter most: icon_seamless_area_rain (+0.036), thunder_home (+0.029), gfs_seamless_mid_humidity (+0.029), icon_seamless_prev_rain (+0.027), air_clear_near (+0.023), lightning_near (+0.016)
 
 Does the percentage mean what it says? (test year)
 
 | Stated chance | Times | Average stated | Storm really came |
 | --- | --- | --- | --- |
-| 0%-5% | 2299 | 1% | 1% |
-| 5%-10% | 138 | 7% | 7% |
-| 10%-20% | 95 | 15% | 18% |
+| 0%-5% | 2302 | 1% | 1% |
+| 5%-10% | 132 | 7% | 8% |
+| 10%-20% | 93 | 14% | 17% |
 | 20%-30% | 56 | 25% | 29% |
-| 30%-50% | 72 | 39% | 36% |
-| 50%-100% | 141 | 78% | 76% |
+| 30%-50% | 74 | 39% | 34% |
+| 50%-100% | 144 | 78% | 76% |
 
 Scoreboard: each source on its own (test year)
 
@@ -51,28 +53,30 @@ Scoreboard: each source on its own (test year)
 | | Hit rate | False alarms | CSI |
 | --- | --- | --- | --- |
 | Today's rules | 71% | 45% | 0.44 |
-| Predictor, same hit rate (alert at 21%) | 71% | 53% | 0.39 |
-| Predictor, best balance (alert at 46%) | 58% | 30% | 0.46 |
-| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 34%) | 55% | 31% | 0.45 |
+| Predictor, same hit rate (alert at 19%) | 71% | 50% | 0.41 |
+| Predictor, best balance (alert at 42%) | 60% | 36% | 0.45 |
+| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 36%) | 54% | 29% | 0.44 |
 
 Brier skill without those sources, same moments: 0.39
 
-Brier skill of the percentage: 0.41 (chosen: trees, recent x2; logistic, even 0.33, logistic, recent x2 0.35, trees, even 0.39, trees, recent x2 0.41, blend, even 0.39, blend, recent x2 0.41)
+Brier skill of the percentage: 0.41 (chosen: blend, recent x2; logistic, even 0.33, logistic, recent x2 0.35, trees, even 0.39, trees, recent x2 0.41, blend, even 0.39, blend, recent x2 0.41)
 
 Calibrated: no (it didn't improve the test year)
 
-Signals that matter most: meteofrance_arpege_world_area_cape (+0.111), season_cos (+0.056), gfs_seamless_area_cape (+0.023), air_clear_near (+0.019), season_sin (+0.015), ecmwf_ifs025_area_rain (+0.011)
+Left out, set too rarely to learn from: meteofrance_arpege_world_area_thunder, meteofrance_arpege_world_thunder
+
+Signals that matter most: meteofrance_arpege_world_area_rain (+0.073), icon_seamless_area_rain (+0.067), meteofrance_arpege_world_cape (+0.055), gfs_seamless_area_instability (+0.053), air_li_up (+0.045), season_cos (+0.038)
 
 Does the percentage mean what it says? (test year)
 
 | Stated chance | Times | Average stated | Storm really came |
 | --- | --- | --- | --- |
-| 0%-5% | 1876 | 1% | 1% |
-| 5%-10% | 252 | 7% | 12% |
-| 10%-20% | 205 | 14% | 23% |
-| 20%-30% | 132 | 24% | 12% |
-| 30%-50% | 137 | 40% | 28% |
-| 50%-100% | 253 | 80% | 74% |
+| 0%-5% | 1835 | 2% | 1% |
+| 5%-10% | 328 | 7% | 9% |
+| 10%-20% | 222 | 14% | 23% |
+| 20%-30% | 87 | 24% | 21% |
+| 30%-50% | 110 | 40% | 27% |
+| 50%-100% | 273 | 76% | 68% |
 
 Scoreboard: each source on its own (test year)
 

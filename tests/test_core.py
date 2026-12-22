@@ -801,3 +801,53 @@ def test_push_carries_a_fallback_the_iphone_shows_by_itself(monkeypatch):
     assert msg["web_push"] == 8030 and msg["notification"]["title"] == "STORM WARNING"
     assert msg["notification"]["navigate"].startswith("https://")
     assert len(sent[0].encode()) < 3800          # Web Push allows about 4 KB after encryption
+
+
+def test_inputs_set_too_rarely_are_left_out_of_training():
+    import random
+    from stormwatch import predictor as P
+    random.seed(3)
+    start = P.TEST_FROM - timedelta(days=900)
+    rows = [{"horizon": "next12", "t0": (start + timedelta(hours=24 * i)).isoformat(), "rules": 0,
+             "signal": (x := random.random()), "storm": int(random.random() < x * 0.5),
+             "never": 0.0, "odd_thunder": 1.0 if i % 100 == 0 else 0.0} for i in range(1200)]
+    assert P.too_rare(rows, ["signal", "never", "odd_thunder"]) == ["odd_thunder"]
+    model, report = P.train_and_test(rows, learners=("logistic",))
+    assert "odd_thunder" not in model["horizons"]["next12"]["names"] and "odd_thunder" in P.report_md(report)
+
+
+def test_live_model_has_no_input_it_hardly_ever_saw():
+    from stormwatch import predictor as P
+    for part in ("horizons", "basic"):
+        names = P.load_model()[part]["next12"]["names"]
+        assert "ecmwf_ifs025_thunder" not in names and "icon_seamless_thunder" in names
+
+
+def test_a_jump_in_the_chance_is_logged_with_what_changed(tmp_path):
+    import json
+    from stormwatch.__main__ import append_log
+    st = lambda chance, rain: {"level": "watch", "predictor": {"next12": {"chance": chance}},
+                               "predictor_inputs": {"next12": {"gfs_rain": rain, "season_sin": 0.1}}}
+    now = datetime(2026, 12, 22, 23, tzinfo=timezone.utc)
+    p = tmp_path / "log.jsonl"
+    append_log(p, st(0.5, 0.2), now, previous=st(0.8, 0.9))
+    append_log(p, st(0.5, 0.2), now, previous=st(0.52, 0.9))
+    append_log(p, st(0.5, 0.2), now, previous={})
+    rows = [json.loads(x) for x in p.read_text().splitlines()]
+    assert rows[0]["own_changed"] == {"gfs_rain": [0.9, 0.2]} and all("own_changed" not in r for r in rows[1:])
+
+
+def test_area_forecasts_are_fetched_again_when_a_new_model_run_arrives(monkeypatch):
+    from stormwatch import ingredients as G
+    calls = []
+    monkeypatch.setattr(G, "fetch_area", lambda cfg, m, s: calls.append(m) or {})
+    monkeypatch.setattr(G, "fetch_previous_run", lambda cfg, m, s: {})
+    now = datetime(2026, 12, 22, 22, 25, tzinfo=timezone.utc)
+    home = lambda rain: {m: {datetime(2026, 12, 23, h, tzinfo=timezone.utc): {"cape": 500.0, "precipitation": rain}
+                             for h in (0, 3, 6)} for m in G.MODELS}
+    first = G.fetch_extras(Config(), None, now, None, home(0.2))
+    n = len(calls)
+    later = lambda minutes, rain: G.fetch_extras(Config(), None, now + timedelta(minutes=minutes), {"extras": first}, home(rain))
+    assert later(30, 0.2) is first and later(5, 7.0) is first and len(calls) == n      # same run, or only just fetched
+    assert later(30, 7.0) is not first and len(calls) == 2 * n                         # a new run
+    assert later(61, 0.2) is not first
