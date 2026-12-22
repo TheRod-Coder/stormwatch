@@ -37,6 +37,9 @@ jobs:
               f"Weather hours: {len(w.get('hours', []))}, now: {w.get('now')}, calm: {w.get('calm')}",
               f"Carrasco pressure points: {len(home.get('pressure_history', []))}",
               f"Strikes: {(d.get('lightning') or {}).get('strike_count')}, nearest: {(d.get('lightning') or {}).get('nearest_strike')}",
+              f"Own predictor: {d.get('predictor')}",
+              f"Its added sources: air {(d.get('airmass') or {}).get('at')}, SMN 4 km run {(d.get('smn_wrf') or {}).get('run')}, "
+              f"INUMET {d.get('inumet')}",
               f"Errors: {d['errors'] or 'none'}"]
           print("::notice title=Live outlook::" + "%0A".join(t.replace("%", "%25") for t in text))
           PY
