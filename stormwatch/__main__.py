@@ -9,6 +9,7 @@ from pathlib import Path
 
 import requests
 
+from .airmass import fetch_airmass
 from .alerts import decide, message, spanish_title
 from .assess import assess, threshold_for
 from .care import send_care_reminders
@@ -19,6 +20,7 @@ from .predictor import live_chances
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
+from .smn_wrf import fetch_smn_wrf, live_features
 from .metoffice import fetch_metoffice
 from .tomorrowio import fetch_tomorrow, max_within
 from .weather import calm_spells, fetch_weather, storm_hours, use_observed
@@ -156,7 +158,8 @@ def append_log(path, status, now, keep_days=120):
            "smn_alerts": len((status.get("smn") or {}).get("alerts") or []),
            "metoffice_max_12h": max((w["chance"] for w in ((status.get("metoffice") or {}).get("windows") or [])[:4]),
                                     default=None),
-           "tomorrow_max_12h": max_within(status.get("tomorrow"), now)}
+           "tomorrow_max_12h": max_within(status.get("tomorrow"), now),
+           "own_12h": ((status.get("predictor") or {}).get("next12") or {}).get("chance")}
     cutoff = (now - timedelta(days=keep_days)).isoformat()
     rows = []
     if path.exists():
@@ -216,8 +219,12 @@ def main(argv=None):
         weather["calm"] = safe("calm", lambda: calm_spells(
             weather["hours"], storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), now0, cfg.timezone),
             cfg, now0), errors)
+    air = safe("airmass", lambda: fetch_airmass(cfg), errors)
+    prev_wrf = previous_block(args.previous, "smn_wrf")
+    smn_wrf = safe("smn_wrf", lambda: fetch_smn_wrf(cfg, previous=prev_wrf), errors)
+    rain = safe("smn_wrf", lambda: live_features(smn_wrf, datetime.now(timezone.utc)), errors)
     predictor = safe("predictor", lambda: live_chances(ingredients, upstream, datetime.now(timezone.utc),
-                                                       lightning=lightning), errors)
+                                                       lightning=lightning, air=air, rain=rain), errors)
     sources = dict(season=season, forecast=forecast, lightning=lightning, ingredients=ingredients, upstream=upstream,
                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
     result, result_es = safe_assess(sources, cfg, errors)
@@ -229,6 +236,8 @@ def main(argv=None):
     status["smn"] = smn
     status["metoffice"] = metoffice
     status["tomorrow"] = tomorrow
+    status["airmass"] = air
+    status["smn_wrf"] = smn_wrf
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
                                                     "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {

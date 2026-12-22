@@ -2,3 +2,4 @@ numpy>=1.26
 netCDF4>=1.6
 requests>=2.31
 pywebpush>=2.0
+h5py>=3.11

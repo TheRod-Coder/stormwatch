@@ -28,6 +28,10 @@ It combines three free, live layers:
    skipped without one): hourly thunderstorm probability for the next 48 h, asked every 30 minutes
    (48 of the 500 free daily calls). Watched only: shown on the page and logged as `tomorrow_max_12h`,
    but it does not change the alert level until its live record is scored against Carrasco thunder.
+2i. **Air ready for storms** (GOES-19 stability and moisture products, `airmass.py`): storm energy, instability and water in
+   the air near home and up to 500 km west, where the sky is clear. An input to Stormwatch's own predictor.
+2j. **SMN Argentina 4 km model** (free on AWS, CC BY 2.5 AR, `smn_wrf.py`): hourly rain near Montevideo from the 00 and
+   12 UTC runs, read twice a day. An input to Stormwatch's own predictor.
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 
@@ -116,6 +120,10 @@ use the fixed rules.
 
 - Retrained on the 3rd of each month by the "Monthly predictor retraining" workflow, which keeps the old model if
   the new one tests clearly worse. It can also be run by hand from the Actions tab.
+- If the satellite air data or the SMN 4 km model is missing, a backup ("basic") model trained without them answers instead.
+- Their history is in `results/airmass.json.gz` and `results/smn_wrf.json.gz`; the monthly retraining adds the newest.
+- Checked and left out (Dec 2026): Blitzortung (its terms ban storm warning systems); INPE's LightningCast maps (Brazil;
+  promising, but republishing needs INPE's permission); INPE's Canguçu radar (only reaches northeast Uruguay).
 - Once there are enough 🐕 taps, it also learns when your dog tends to get nervous.
 - Forecasting math it uses (Dec 2026):
   - **Area check**: each model's stormiest values at four points about 50 km away (`replay.AREA`), because models
