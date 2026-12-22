@@ -67,13 +67,17 @@ def use_observed(now_wx, station, now):
     return out
 
 
-def storm_hours(forecast, ingredients, lightning, threshold, now):
+def storm_hours(forecast, ingredients, lightning, threshold, now, tz="America/Montevideo"):
     """Hours that some storm layer flags: ensemble windows over the alert line, model ingredient windows,
-    and the arrival of a storm that is on its way."""
+    and the arrival of a storm that is on its way. Ensemble times come in local time without a zone;
+    they get one here, or comparing them with UTC hours crashes (it did on Dec 22, 2026)."""
+    from zoneinfo import ZoneInfo
+    zone = ZoneInfo(tz)
+    aware = lambda t: t if t.tzinfo else t.replace(tzinfo=zone)
     spans = []
     for w in (forecast or {}).get("windows", []):
         if w["probability"] >= threshold:
-            spans.append((w["start"], w["end"]))
+            spans.append((aware(w["start"]), aware(w["end"]) + timedelta(hours=1)))
     for w in (ingredients or {}).get("windows", []):
         if w["models"]:
             spans.append((w["start"], w["start"] + timedelta(hours=3)))

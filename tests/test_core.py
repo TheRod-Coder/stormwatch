@@ -549,3 +549,24 @@ def test_calibration_nostorm_weights_and_training_runs():
     assert r["predictor"]["brier_skill"] > 0 and r["reliability"] and "signal" in r["sources"]
     assert "src_signal" not in model["horizons"]["next12"]["names"]
     assert "Scoreboard" in P.report_md(report, P.nostorm_summary([]))
+
+
+def test_calm_spells_with_local_ensemble_times():
+    from datetime import timezone
+    from stormwatch.weather import calm_spells, storm_hours
+    now = datetime(2026, 12, 22, 14, tzinfo=timezone.utc)
+    forecast = {"windows": [{"start": datetime(2026, 12, 22, 15), "end": datetime(2026, 12, 22, 17), "probability": 0.5}]}
+    spans = storm_hours(forecast, None, None, 0.4, now)
+    assert spans[0][0] == datetime(2026, 12, 22, 18, tzinfo=timezone.utc)      # 15:00 Montevideo
+    hours = [{"t": now + timedelta(hours=h), "rain_mm": 0, "rain_prob": 0, "gust_kmh": 5, "code": 0} for h in range(8)]
+    c = calm_spells(hours, spans, CFG, now)
+    assert c["now"] and c["until"] == datetime(2026, 12, 22, 18, tzinfo=timezone.utc)
+
+
+def test_safe_assess_leaves_out_a_broken_source():
+    from stormwatch.__main__ import safe_assess
+    errors = []
+    sources = dict(season=None, forecast=None, lightning=None, ingredients=None, upstream=None, satellite=None,
+                   smn=None, weather=None, metoffice={"windows": [{"start": "not a time", "chance": 0.9}]}, predictor=None)
+    en, es = safe_assess(sources, CFG, errors)
+    assert en["level"] == "clear" and errors and errors[0].startswith("metoffice: left out")

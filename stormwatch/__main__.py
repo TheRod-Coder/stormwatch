@@ -89,6 +89,29 @@ def send_test_alert():
 STALE_OK = {"weather": 3, "season": 72, "smn": 1, "satellite": 1, "metoffice": 6}     # hours an older copy may stand in
 
 
+def safe_assess(sources, cfg, errors):
+    """The outlook in English and Spanish. If one source's data makes the assessment fail, leave that source out
+    and say so, rather than publishing nothing and sending no alert."""
+    def both(src):
+        kw = {k: v for k, v in src.items() if k not in ("season", "forecast", "lightning")}
+        args = (src["season"], src["forecast"], src["lightning"], cfg)
+        return assess(*args, **kw), assess(*args, **kw, lang="es")
+    try:
+        return both(sources)
+    except Exception as e:
+        first = short_error(e)
+    for name in list(sources):
+        if sources[name] is None:
+            continue
+        try:
+            out = both({**sources, name: None})
+        except Exception:
+            continue
+        errors.append(f"{name}: left out of the outlook ({first})")
+        return out
+    raise RuntimeError("outlook failed: " + first)
+
+
 def previous_block(path, key):
     try:
         return json.loads(path.read_text()).get(key) if path else None
@@ -184,14 +207,15 @@ def main(argv=None):
         home = next((x for x in upstream["stations"] if x["station"] == "SUMU"), None)
         weather["now"] = use_observed(weather["now"], home, datetime.now(timezone.utc))
     if weather:
-        spans = storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), datetime.now(timezone.utc))
-        weather["calm"] = calm_spells(weather["hours"], spans, cfg, datetime.now(timezone.utc))
+        now0 = datetime.now(timezone.utc)
+        weather["calm"] = safe("calm", lambda: calm_spells(
+            weather["hours"], storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), now0, cfg.timezone),
+            cfg, now0), errors)
     predictor = safe("predictor", lambda: live_chances(ingredients, upstream, datetime.now(timezone.utc),
                                                        lightning=lightning), errors)
-    result = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
-    result_es = assess(season, forecast, lightning, cfg, ingredients=ingredients, upstream=upstream,
-                       satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor, lang="es")
+    sources = dict(season=season, forecast=forecast, lightning=lightning, ingredients=ingredients, upstream=upstream,
+                   satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
+    result, result_es = safe_assess(sources, cfg, errors)
     now = datetime.now(timezone.utc)
     status = build_status(cfg, season, forecast, lightning, result, errors, now)
     status["lines_es"] = result_es["lines"]
@@ -220,15 +244,17 @@ def main(argv=None):
         title, state = decide(result["level"], now, state)
         if title:
             text = message(title, result)
-            sent = False
+            sent, phones = False, 0
             if args.notify:
                 sent = bool(safe("whatsapp", lambda: send_whatsapp(text), errors))
-                sent = bool(safe("push", lambda: send_push(
+                phones = safe("push", lambda: send_push(
                     title, "\n".join(result["lines"]),
-                    spanish=(spanish_title(title), "\n".join(result_es["lines"]))), errors)) or sent
+                    spanish=(spanish_title(title), "\n".join(result_es["lines"]))), errors) or 0
+                sent = sent or bool(phones)
+                print(f"[alert '{title}' pushed to {phones} phone(s)]")
             if not args.notify:
                 print("[alert, --notify is off]\n" + text)
-            state["last_alert"] = {"at": now.isoformat(), "title": title, "sent": bool(sent)}
+            state["last_alert"] = {"at": now.isoformat(), "title": title, "sent": bool(sent), "phones": phones}
         args.state.parent.mkdir(parents=True, exist_ok=True)
         args.state.write_text(json.dumps(state, indent=1))
 

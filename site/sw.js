@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
-const CACHE = "stormwatch-v11";
+const CACHE = "stormwatch-v12";
 const PREFS = "stormwatch-prefs";          // the page stores the chosen language here
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
