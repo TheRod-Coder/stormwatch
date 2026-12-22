@@ -99,7 +99,7 @@
   window.carePhoneReady = () => registerPhone().catch(() => {}).then(() => { if (view.name === "list") draw(); });
 
   // ---- The card.
-  function show(name, more = {}) { view = { name, ...more }; draw(); }
+  function show(name, more = {}) { view = { name, ...more }; draw(); scrollTo(0, 0); }
   function draw() {
     if (!window.SIGNUP_URL) return;
     $("care").hidden = false;
@@ -107,6 +107,9 @@
                                                       : say("Pet care", "Cuidados de tu mascota");
     const screen = invite ? drawInvite : view.name !== "list" ? { form: drawForm, setup: drawSetup, join: drawJoin, share: drawShare }[view.name]
                  : family ? drawList : drawIntro;
+    const due = family ? items().filter(i => urgency(i) <= 0).length : 0;
+    $("tab-due").hidden = !due; $("tab-due").textContent = due;
+    $("tab-due").setAttribute("aria-label", say(`${due} due`, `${due} pendientes`));
     $("care-body").replaceChildren(...[screen()].flat().filter(Boolean));
   }
 
@@ -178,9 +181,10 @@
       muted(line), action, button(say("Edit", "Editar"), () => { note = ""; show("form", { type: i.type, item: i }); }, "secondary"));
   }
 
+  // Days until it needs attention: 0 or less means buy it, or bath time.
+  const urgency = i => i.type === "bath" ? C.bath(i, today()).days : C.supply(i, today()).days - i.lead;
   function drawList() {
-    const t = today(), left = i => i.type === "bath" ? C.bath(i, t).days : C.supply(i, t).days - i.lead;
-    const list = items().sort((a, b) => left(a) - left(b));             // most urgent first
+    const list = items().sort((a, b) => urgency(a) - urgency(b));             // most urgent first
     const add = (type, text) => button(text, () => { note = ""; show("form", { type }); }, "secondary");
     return [
       note && el("div", { textContent: note, role: "status" }),
@@ -352,10 +356,12 @@
   }
 
   function readInvite() {
+    if (location.hash === "#care") { history.replaceState(null, "", location.pathname + location.search); showTab("care"); }
     const code = C.findCode(location.hash);
     if (!code) return;
     history.replaceState(null, "", location.pathname + location.search);
     if (!family || family.code !== code) invite = code;
+    showTab("care");
   }
 
   try { family = JSON.parse(localStorage.getItem("care")); } catch {}
