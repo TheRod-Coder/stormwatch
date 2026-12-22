@@ -752,3 +752,37 @@ def test_added_histories_join_and_train_both_models():
     r = report["next12"]
     assert r["predictor"]["brier_skill"] > r["without_added"]["predictor"]["brier_skill"]
     assert "Without satellite air" in P.report_md(report)
+
+
+def test_inumet_parse_window_and_outage():
+    import requests as rq
+    from stormwatch import inumet as I
+    payload = {"estaciones": [{"displayName": "Colonia"}, {"displayName": "Elsewhere"}],
+               "fechas": [f"2026-12-22T{h}:00:00.000-03:00" for h in (16, 17, 18, 19)],
+               "observaciones": [{"iFechas": [0, 1, 2, 3], "datos": [[9.0, 1.0, None, 2.5], [5, 5, 5, 5]]}]}
+    series = I.parse(payload)
+    assert list(series) == ["Colonia"] and series["Colonia"]["2026-12-22T22:00"] == 2.5       # 19:00 here is 22:00 UTC
+    at = lambda h, m=0: datetime(2026, 12, 22, h, m, tzinfo=timezone.utc)
+    assert I.recent_rain(series, at(22))["Colonia"] == 3.5 and I.recent_rain(series, at(10)) is None
+
+    class Site:
+        calls, up = 0, True
+        def get(self, *a, **k):
+            self.calls += 1
+            if not self.up:
+                raise rq.ConnectionError("down")
+            class R:
+                raise_for_status = staticmethod(lambda: None)
+                json = staticmethod(lambda: payload)
+            return R
+    site = Site()
+    block = I.fetch_inumet(now=at(22, 40), session=site)
+    assert block["rain_3h_mm"]["Colonia"] == 3.5 and I.rain_inputs(block["rain_3h_mm"])["inumet_rain_colonia"] > 0.4
+    assert I.fetch_inumet(now=at(22, 50), session=site, previous=block) is block and site.calls == 1
+    site.up = False
+    assert I.fetch_inumet(now=at(23, 30), session=site, previous=block) is block           # site down: still recent enough
+    try:
+        I.fetch_inumet(now=at(22) + timedelta(hours=4), session=site, previous=block)
+        assert False, "old readings must not be reused"
+    except rq.ConnectionError:
+        pass

@@ -16,6 +16,7 @@ from .care import send_care_reminders
 from .config import Config
 from .forecast import fetch_forecast
 from .ingredients import fetch_ingredients
+from .inumet import fetch_inumet
 from .predictor import live_chances
 from .upstream import fetch_upstream
 from .satellite import fetch_satellite
@@ -223,8 +224,11 @@ def main(argv=None):
     prev_wrf = previous_block(args.previous, "smn_wrf")
     smn_wrf = safe("smn_wrf", lambda: fetch_smn_wrf(cfg, previous=prev_wrf), errors)
     rain = safe("smn_wrf", lambda: live_features(smn_wrf, datetime.now(timezone.utc)), errors)
+    prev_inumet = previous_block(args.previous, "inumet")
+    inumet = safe("inumet", lambda: fetch_inumet(cfg, previous=prev_inumet), errors)
     predictor = safe("predictor", lambda: live_chances(ingredients, upstream, datetime.now(timezone.utc),
-                                                       lightning=lightning, air=air, rain=rain), errors)
+                                                       lightning=lightning, air=air, rain=rain, gauges=inumet),
+                     errors)
     sources = dict(season=season, forecast=forecast, lightning=lightning, ingredients=ingredients, upstream=upstream,
                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
     result, result_es = safe_assess(sources, cfg, errors)
@@ -238,6 +242,7 @@ def main(argv=None):
     status["tomorrow"] = tomorrow
     status["airmass"] = air
     status["smn_wrf"] = smn_wrf
+    status["inumet"] = inumet
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
                                                     "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {

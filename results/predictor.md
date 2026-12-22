@@ -11,28 +11,28 @@ Brier skill: 0 = no better than always saying the average, 1 = perfect.
 | | Hit rate | False alarms | CSI |
 | --- | --- | --- | --- |
 | Today's rules | 79% | 60% | 0.36 |
-| Predictor, same hit rate (alert at 16%) | 79% | 49% | 0.45 |
-| Predictor, best balance (alert at 24%) | 71% | 42% | 0.47 |
-| Without satellite air and SMN 4 km rain, best balance (alert at 29%) | 70% | 42% | 0.47 |
+| Predictor, same hit rate (alert at 15%) | 80% | 49% | 0.45 |
+| Predictor, best balance (alert at 21%) | 76% | 43% | 0.48 |
+| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 29%) | 70% | 42% | 0.47 |
 
-Brier skill without those two sources, same moments: 0.46
+Brier skill without those sources, same moments: 0.46
 
-Brier skill of the percentage: 0.47 (chosen: blend, recent x2; logistic, even 0.45, logistic, recent x2 0.45, trees, even 0.43, trees, recent x2 0.45, blend, even 0.46, blend, recent x2 0.47)
+Brier skill of the percentage: 0.49 (chosen: blend, recent x2; logistic, even 0.46, logistic, recent x2 0.46, trees, even 0.45, trees, recent x2 0.45, blend, even 0.48, blend, recent x2 0.48)
 
-Calibrated: yes (a=0.8009, b=-0.2323)
+Calibrated: yes (a=0.8147, b=-0.2097)
 
-Signals that matter most: gfs_seamless_mid_humidity (+0.036), icon_seamless_area_rain (+0.026), icon_seamless_area_thunder (+0.023), air_clear_near (+0.023), ecmwf_ifs025_area_rain (+0.022), icon_seamless_cape (+0.020)
+Signals that matter most: icon_seamless_area_rain (+0.031), thunder_home (+0.029), gfs_seamless_mid_humidity (+0.027), icon_seamless_prev_rain (+0.023), lightning_near (+0.022), air_clear_near (+0.020)
 
 Does the percentage mean what it says? (test year)
 
 | Stated chance | Times | Average stated | Storm really came |
 | --- | --- | --- | --- |
-| 0%-5% | 2304 | 1% | 1% |
-| 5%-10% | 133 | 7% | 8% |
-| 10%-20% | 93 | 15% | 22% |
-| 20%-30% | 69 | 25% | 28% |
-| 30%-50% | 70 | 40% | 41% |
-| 50%-100% | 132 | 77% | 75% |
+| 0%-5% | 2299 | 1% | 1% |
+| 5%-10% | 138 | 7% | 7% |
+| 10%-20% | 95 | 15% | 18% |
+| 20%-30% | 56 | 25% | 29% |
+| 30%-50% | 72 | 39% | 36% |
+| 50%-100% | 141 | 78% | 76% |
 
 Scoreboard: each source on its own (test year)
 
@@ -53,9 +53,9 @@ Scoreboard: each source on its own (test year)
 | Today's rules | 71% | 45% | 0.44 |
 | Predictor, same hit rate (alert at 21%) | 71% | 53% | 0.39 |
 | Predictor, best balance (alert at 46%) | 58% | 30% | 0.46 |
-| Without satellite air and SMN 4 km rain, best balance (alert at 34%) | 55% | 31% | 0.45 |
+| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 34%) | 55% | 31% | 0.45 |
 
-Brier skill without those two sources, same moments: 0.39
+Brier skill without those sources, same moments: 0.39
 
 Brier skill of the percentage: 0.41 (chosen: trees, recent x2; logistic, even 0.33, logistic, recent x2 0.35, trees, even 0.39, trees, recent x2 0.41, blend, even 0.39, blend, recent x2 0.41)
 

@@ -23,6 +23,7 @@ import numpy as np
 import requests
 
 from .airmass import air_features
+from .inumet import rain_inputs, recent_rain
 from .smn_wrf import rain_features, run_for
 from .replay import DAY1_MODELS, EXTRA_SHORT, MODELS, WINDOW_H, fetch_model, fetch_truth, window_of, windows_from_hourly
 
@@ -131,7 +132,7 @@ def features(horizon, t0, model_windows, thunder_hours=None, pressure_3h=None, a
 
 # Sources that can fail on their own. Each question has a main model that uses them and a "basic" one that does not,
 # so an outage gives a slightly less sharp answer instead of none.
-ADDED = ("air_", "smnwrf_")
+ADDED = ("air_", "smnwrf_", "inumet_")
 
 
 def add_airmass(rows, air):
@@ -152,6 +153,17 @@ def add_smn_wrf(rows, runs):
             run = run_for(t0)
             hours = {int(h): x for h, x in runs.get(run.strftime("%Y-%m-%dT%H:%M"), {}).items()}
             r = {**r, **(rain_features(hours, run, t0) or {})}
+        out.append(r)
+    return out
+
+
+def add_inumet(rows, series):
+    """Join the rain INUMET's stations had measured an hour before each moment."""
+    out = []
+    for r in rows:
+        if r["horizon"] == "next12":
+            rain = recent_rain(series, datetime.fromisoformat(r["t0"]) - timedelta(hours=1))
+            r = {**r, **(rain_inputs(rain) if rain else {})}
         out.append(r)
     return out
 
@@ -191,11 +203,12 @@ def load_model(path=MODEL_FILE):
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def live_chances(ingredients, upstream, now, model=None, lightning=None, air=None, rain=None):
+def live_chances(ingredients, upstream, now, model=None, lightning=None, air=None, rain=None, gauges=None):
     """The predictor's chances from the live check's own data, or None before it has been trained.
-    air: airmass.fetch_airmass's answer. rain: smn_wrf.live_features' answer. Without one of them, a question
-    that needs it is answered by its basic model."""
-    added = {**(air_features(air) if air else {}), **(rain or {})}
+    air: airmass.fetch_airmass's answer. rain: smn_wrf.live_features' answer. gauges: inumet.fetch_inumet's
+    answer. Without one of them, a question that needs it is answered by its basic model."""
+    added = {**(air_features(air) if air else {}), **(rain or {}),
+             **(rain_inputs(gauges["rain_3h_mm"]) if gauges and gauges.get("rain_3h_mm") else {})}
     model = model or load_model()
     if not model or not ingredients:
         return None
@@ -588,9 +601,9 @@ def report_md(report, notes=None):
                   f"| Today's rules | {rl['hit_rate']:.0%} | {rl['false_alarms']:.0%} | {rl['csi']:.2f} |",
                   f"| Predictor, same hit rate (alert at {s['cut']:.0%}) | {s['hit_rate']:.0%} | {s['false_alarms']:.0%} | {s['csi']:.2f} |",
                   f"| Predictor, best balance (alert at {b['cut']:.0%}) | {b['hit_rate']:.0%} | {b['false_alarms']:.0%} | {b['csi']:.2f} |",
-                  *([f"| Without satellite air and SMN 4 km rain, best balance (alert at {w['best']['cut']:.0%}) | "
+                  *([f"| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at {w['best']['cut']:.0%}) | "
                      f"{w['best']['hit_rate']:.0%} | {w['best']['false_alarms']:.0%} | {w['best']['csi']:.2f} |",
-                     "", f"Brier skill without those two sources, same moments: {w['predictor']['brier_skill']:.2f}"]
+                     "", f"Brier skill without those sources, same moments: {w['predictor']['brier_skill']:.2f}"]
                     if (w := r.get("without_added")) else []),
                   "", f"Brier skill of the percentage: {r['predictor']['brier_skill']:.2f} "
                       f"(chosen: {r['learner']}; " + ", ".join(f"{k} {v:.2f}" for k, v in r["learners"].items()) + ")",
@@ -650,7 +663,7 @@ def main(argv=None):
         print(f"app notes: {len(reports)} storm reports, {len(dogs)} dog notes")
         rows = add_lightning(rows, json.loads(gzip.decompress(glm_file.read_bytes())), reports)
         rows += dog_rows(rows, dogs)
-    for name, join in (("airmass", add_airmass), ("smn_wrf", add_smn_wrf)):
+    for name, join in (("airmass", add_airmass), ("smn_wrf", add_smn_wrf), ("inumet", add_inumet)):
         history = args.out / f"{name}.json.gz"
         if history.exists():
             rows = join(rows, json.loads(gzip.decompress(history.read_bytes())))

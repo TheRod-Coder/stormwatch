@@ -32,6 +32,8 @@ It combines three free, live layers:
    the air near home and up to 500 km west, where the sky is clear. An input to Stormwatch's own predictor.
 2j. **SMN Argentina 4 km model** (free on AWS, CC BY 2.5 AR, `smn_wrf.py`): hourly rain near Montevideo from the 00 and
    12 UTC runs, read twice a day. An input to Stormwatch's own predictor.
+2k. **INUMET rain gauges** (Uruguay's open data licence, `inumet.py`): hourly rain at six automatic stations. An input to
+   Stormwatch's own predictor.
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 
@@ -120,8 +122,8 @@ use the fixed rules.
 
 - Retrained on the 3rd of each month by the "Monthly predictor retraining" workflow, which keeps the old model if
   the new one tests clearly worse. It can also be run by hand from the Actions tab.
-- If the satellite air data or the SMN 4 km model is missing, a backup ("basic") model trained without them answers instead.
-- Their history is in `results/airmass.json.gz` and `results/smn_wrf.json.gz`; the monthly retraining adds the newest.
+- If the satellite air data, the SMN 4 km model or INUMET's rain is missing, a backup ("basic") model trained without them answers instead.
+- Their history is in `results/airmass.json.gz`, `results/smn_wrf.json.gz` and `results/inumet.json.gz`; the monthly retraining adds the newest.
 - Checked and left out (Dec 2026): Blitzortung (its terms ban storm warning systems); INPE's LightningCast maps (Brazil;
   promising, but republishing needs INPE's permission); INPE's Canguçu radar (only reaches northeast Uruguay).
 - Once there are enough 🐕 taps, it also learns when your dog tends to get nervous.
