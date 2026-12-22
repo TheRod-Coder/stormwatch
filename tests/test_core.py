@@ -683,3 +683,18 @@ def test_tomorrow_io_parse_reuse_and_no_key():
     rows = [{"t": "2026-12-22T21:00+00:00", "tomorrow_max_12h": 0.65}, {"t": "2026-12-23T12:00+00:00", "tomorrow_max_12h": 0.1}]
     sc = score_log(rows, [datetime(2026, 12, 22, 23, 0, tzinfo=timezone.utc)])
     assert sc["steps"] == 2 and sc["brier_skill"] > 0
+
+
+def test_push_carries_a_fallback_the_iphone_shows_by_itself(monkeypatch):
+    import json as _json
+    from stormwatch.push import send_push
+    monkeypatch.setenv("PUSH_SECRET", "x")
+    monkeypatch.setenv("PUSH_SUBSCRIPTIONS", '{"endpoint": "https://web.push.apple.com/a", "keys": {}}')
+    sent = []
+    long_es = "Línea con acentos: tormenta próxima, ráfagas y lluvia. " * 60
+    send_push("STORM WARNING", "Line " * 600, send=lambda sub, p: sent.append(p),
+              fetch_signups=lambda s: [], spanish=("AVISO DE TORMENTA", long_es))
+    msg = _json.loads(sent[0])
+    assert msg["web_push"] == 8030 and msg["notification"]["title"] == "STORM WARNING"
+    assert msg["notification"]["navigate"].startswith("https://")
+    assert len(sent[0].encode()) < 3800          # Web Push allows about 4 KB after encryption

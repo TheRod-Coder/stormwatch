@@ -7,7 +7,7 @@ import os
 
 import requests
 
-from .push import list_token, web_push_sender
+from .push import declarative, list_token, web_push_sender
 
 TTL_SECONDS = 24 * 3600
 FALLBACK = {"title": "Pet care reminder", "body": "Open Stormwatch to see what's due.",
@@ -45,7 +45,7 @@ def send_care_reminders(send=None, session=None):
             except requests.RequestException:
                 failed += 1
                 continue
-            payload = json.dumps({**FALLBACK, "care": item["x"], "ref": item["r"]}, ensure_ascii=False)
+            payload = json.dumps({**declarative(FALLBACK["title"], FALLBACK["body"]), **FALLBACK, "care": item["x"], "ref": item["r"]}, ensure_ascii=False)
             reached = 0
             for sub in family["phones"]:
                 if sub["endpoint"] in gone:
