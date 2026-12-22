@@ -3,13 +3,19 @@
 Rules:
 - Alert when the level rises above the last level we alerted about.
 - Alert "all clear" when it falls back to clear after a warning or imminent alert.
-- The alerted level only steps down after the level has stayed lower for an hour,
-  so a storm that flickers in and out does not send a message every 5 minutes."""
+- The alerted level only steps down after the level has stayed lower for 30 minutes,
+  so a storm that flickers in and out does not send a message every 5 minutes,
+  but a warning that comes back after a real lull alerts again.
+- A warning or imminent alert is repeated every 6 hours while it lasts, so a long
+  stormy day never goes quiet on the phone."""
 from datetime import datetime, timedelta
 
 from .assess import LEVELS
 
-STEP_DOWN_AFTER = timedelta(minutes=60)
+STEP_DOWN_AFTER = timedelta(minutes=30)
+REMIND_AFTER = timedelta(hours=6)
+REMIND = "Still on: "
+REMIND_ES = "Sigue vigente: "
 TITLES = {
     "watch": "Storm watch: storms possible in the next 12 to 48 hours",
     "warning": "STORM WARNING: storm likely within hours",
@@ -25,6 +31,8 @@ TITLES_ES = {
 
 
 def spanish_title(title):
+    if title.startswith(REMIND):
+        return REMIND_ES + spanish_title(title[len(REMIND):])
     return next((TITLES_ES[k] for k, v in TITLES.items() if v == title), title)
 
 
@@ -50,6 +58,10 @@ def decide(level, now, state):
             state.pop("lower_since", None)
     else:
         state.pop("lower_since", None)
+        last = (state.get("last_alert") or {}).get("at")
+        if level in ("warning", "imminent") and last and \
+                now - datetime.fromisoformat(last) >= REMIND_AFTER:
+            title = REMIND + TITLES[level]
     return title, state
 
 
