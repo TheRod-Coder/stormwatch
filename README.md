@@ -134,6 +134,7 @@ use the fixed rules.
 - Forecasting math it uses (Dec 2026):
   - **Area check**: each model's stormiest values at four points about 50 km away (`replay.AREA`), because models
     often put a storm tens of km off.
+    These are reused for up to an hour, and fetched again as soon as a new model run arrives.
   - **Run-to-run check**: for the next 12 h, the run about a day earlier for the same hours, and whether both
     show the storm.
   - **Calibration**: Platt scaling learned without the test year, kept only if it improves the test year, so a

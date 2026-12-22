@@ -835,3 +835,19 @@ def test_a_jump_in_the_chance_is_logged_with_what_changed(tmp_path):
     append_log(p, st(0.5, 0.2), now, previous={})
     rows = [json.loads(x) for x in p.read_text().splitlines()]
     assert rows[0]["own_changed"] == {"gfs_rain": [0.9, 0.2]} and all("own_changed" not in r for r in rows[1:])
+
+
+def test_area_forecasts_are_fetched_again_when_a_new_model_run_arrives(monkeypatch):
+    from stormwatch import ingredients as G
+    calls = []
+    monkeypatch.setattr(G, "fetch_area", lambda cfg, m, s: calls.append(m) or {})
+    monkeypatch.setattr(G, "fetch_previous_run", lambda cfg, m, s: {})
+    now = datetime(2026, 12, 22, 22, 25, tzinfo=timezone.utc)
+    home = lambda rain: {m: {datetime(2026, 12, 23, h, tzinfo=timezone.utc): {"cape": 500.0, "precipitation": rain}
+                             for h in (0, 3, 6)} for m in G.MODELS}
+    first = G.fetch_extras(Config(), None, now, None, home(0.2))
+    n = len(calls)
+    later = lambda minutes, rain: G.fetch_extras(Config(), None, now + timedelta(minutes=minutes), {"extras": first}, home(rain))
+    assert later(30, 0.2) is first and later(5, 7.0) is first and len(calls) == n      # same run, or only just fetched
+    assert later(30, 7.0) is not first and len(calls) == 2 * n                         # a new run
+    assert later(61, 0.2) is not first
