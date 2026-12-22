@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from stormwatch.assess import assess
 from stormwatch.config import Config
@@ -644,3 +644,25 @@ def test_care_waits_for_the_service(monkeypatch):
     assert send_care_reminders(session=http) == 0
     monkeypatch.delenv("SIGNUP_URL")
     assert send_care_reminders(session=http) == 0
+
+
+def test_warning_alerts_again_after_a_half_hour_lull():
+    from stormwatch.alerts import decide
+    t = datetime(2026, 12, 22, 20, 10, tzinfo=timezone.utc)
+    st = {"alerted_level": "warning", "last_alert": {"at": (t - timedelta(hours=1)).isoformat()}}
+    for m in range(0, 55, 5):
+        title, st = decide("watch", t + timedelta(minutes=m), st)
+    assert st["alerted_level"] == "watch"
+    title, st = decide("warning", t + timedelta(minutes=51), st)
+    assert title and title.startswith("STORM WARNING")
+
+
+def test_long_warning_is_repeated_every_six_hours():
+    from stormwatch.alerts import decide, spanish_title
+    t = datetime(2026, 12, 22, 3, 25, tzinfo=timezone.utc)
+    st = {"alerted_level": "warning", "last_alert": {"at": t.isoformat()}}
+    title, st = decide("warning", t + timedelta(hours=5), st)
+    assert title is None
+    title, st = decide("warning", t + timedelta(hours=6), st)
+    assert title.startswith("Still on: STORM WARNING")
+    assert spanish_title(title).startswith("Sigue vigente: AVISO")
