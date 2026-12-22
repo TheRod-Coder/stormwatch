@@ -154,4 +154,22 @@ One-time setup:
 4. Run the **Sign-up service** workflow, then the **Web page** workflow (Actions tab → Run workflow).
 
 The service only accepts sign-ups from the Stormwatch page, only real push addresses (Apple, Google,
-Mozilla, Microsoft), and at most 1000 phones. It stores nothing but each phone's push address.
+Mozilla, Microsoft), and at most 1000 phones. For storm alerts it stores nothing but each phone's push address.
+
+## Pet care (medication, food, baths)
+
+A card in the app for any owner: add each medication (dose, times a day, box or bottle size, how much is left), food
+(grams a day, bag size) and baths (every how many days). The app works out when each one runs out and sends a phone
+reminder some days before (7 unless changed), another 2 days before, and one on the day a bath is due, all at 9:00 in
+the time zone of the phone that last changed the list. It counts what should have been used, not what was really
+given, so correct the number with **Edit** when it drifts.
+
+- **Sharing:** "Share with family" gives a private link. Everyone with it sees and edits the same list and gets the
+  reminders. Newest edit wins, item by item, and it works offline. The link is also the only way to recover the list.
+- **Privacy:** the list and the reminder texts are encrypted on the phone (AES-GCM). The key is made from the code after
+  `#family=` in the link, which browsers never send. The sign-up service keeps the scrambled text, the reminder times
+  and the family's push addresses. Nothing about pets goes in this repository, its logs or `status.json`.
+- **Sending:** the 5-minute check asks the service which reminders are due and passes the scrambled text on
+  (`stormwatch/care.py`); the phone opens it (`site/sw.js`).
+- **Code:** sums and encryption in `site/care-core.js`, the card in `site/care.js`, storage in `signup/worker.js`.
+  Tests: `node --test tests/care.test.mjs`.

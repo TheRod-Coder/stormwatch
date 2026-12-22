@@ -61,6 +61,23 @@
   footer a { color: var(--muted); }
   footer .lang { margin-top: 10px; }
   .where { margin-top: 8px; }
+  #care button { margin-right: 8px; }
+  #care textarea { height: 58px; resize: none; }
+  #care button.link { margin: 0 16px 0 0; padding: 8px 0; }
+  .care-item { padding: 14px 0; border-top: 1px solid var(--line); }
+  .care-item:first-child { border-top: 0; padding-top: 4px; }
+  .care-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .care-head b { font-size: 18px; overflow-wrap: anywhere; }
+  .care-state { flex-shrink: 0; font-weight: 600; text-align: right; color: var(--state, var(--clear)); }
+  .care-form { display: grid; gap: 14px; margin-top: 8px; max-width: 460px; }
+  .care-form label { display: grid; gap: 4px; font-size: 15px; }
+  .care-form [hidden] { display: none; }
+  .care-form .doses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .care-form input, .care-form select { font: inherit; width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px;
+    color: var(--text); background: #0b0f13; border: 1px solid var(--line); border-radius: 8px; }
+  .care-form input[type=date] { -webkit-appearance: none; appearance: none; color-scheme: dark; }
+  .care-more { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+  #care button:focus-visible, .care-form :focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
   button.link { background: none; color: var(--bar); padding: 0; margin: 0; font-weight: 500; text-decoration: underline; }
 </style>
 </head>
@@ -93,6 +110,10 @@
       <h2 data-es="Rato de calma para pasear">Calm spell for a walk</h2>
       <div class="big" id="calm-main">–</div>
       <div class="muted" id="calm-detail"></div>
+    </section>
+    <section id="care" class="wide" hidden>
+      <h2 id="care-title"></h2>
+      <div id="care-body"></div>
     </section>
     <section id="dog" hidden>
       <h2 data-es="Contale a Stormwatch">Tell Stormwatch</h2>
@@ -168,6 +189,7 @@
 </main>
 
 <script src="config.js"></script>
+<script src="care-core.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script>
 // Spanish or English: the visitor's choice, else the phone's language.
@@ -873,12 +895,14 @@ async function showSignedUp(code) {
     <button class="secondary" id="off">Turn off alerts</button>`,
     `<div>✅ Las alertas de tormenta están activadas en este teléfono.</div>
     <button class="secondary" id="off">Desactivar alertas</button>`));
+  if (window.carePhoneReady) carePhoneReady();            // pet care reminders go to this phone too
   $("off").addEventListener("click", async () => {
     try { await signUp(code, "/unsubscribe"); } catch {}
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
     localStorage.removeItem("signedUp");
     showAlerts();
+    if (window.carePhoneReady) carePhoneReady();
   });
 }
 
@@ -897,5 +921,6 @@ async function enableAlerts() {
   }
 }
 </script>
+<script src="care.js"></script>
 </body>
 </html>

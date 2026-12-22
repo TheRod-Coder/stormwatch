@@ -570,3 +570,77 @@ def test_safe_assess_leaves_out_a_broken_source():
                    smn=None, weather=None, metoffice={"windows": [{"start": "not a time", "chance": 0.9}]}, predictor=None)
     en, es = safe_assess(sources, CFG, errors)
     assert en["level"] == "clear" and errors and errors[0].startswith("metoffice: left out")
+
+
+def _care_service(monkeypatch, families, fail_claim=False):
+    import requests
+    monkeypatch.setenv("PUSH_SECRET", "s")
+    monkeypatch.setenv("SIGNUP_URL", "https://signup.test")
+    calls = []
+
+    class Reply:
+        def __init__(self, code, body=None):
+            self.status_code, self.body = code, body
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError("https://signup.test/care/private-id")
+
+        def json(self):
+            return self.body
+
+    class Http:
+        def get(self, url, **kw):
+            return Reply(404) if families is None else Reply(200, families)
+
+        def post(self, url, json, **kw):
+            action = url.rsplit("/", 1)[1]
+            calls.append((action, json))
+            return Reply(500 if fail_claim and action == "claim" else 200)
+    return Http(), calls
+
+
+CARE = [{"id": "f", "due": [{"r": "r1", "x": "scrambled"}], "phones": [{"endpoint": "a"}, {"endpoint": "b"}]}]
+
+
+def test_care_reminders_sent_once_and_gone_phones_dropped(monkeypatch):
+    import json as _json
+    from stormwatch.care import send_care_reminders
+    http, calls = _care_service(monkeypatch, CARE)
+    sent = []
+
+    def send(sub, payload):
+        assert calls[0][0] == "claim"           # marked before anything goes out
+        if sub["endpoint"] == "a":
+            e = Exception("gone")
+            e.response = type("R", (), {"status_code": 410})()
+            raise e
+        sent.append(_json.loads(payload))
+    assert send_care_reminders(send=send, session=http) == 1
+    assert sent[0]["care"] == "scrambled" and sent[0]["title_es"]
+    assert [c[0] for c in calls] == ["claim", "gone"] and calls[1][1]["endpoint"] == "a"
+
+
+def test_care_reminders_retry_when_nobody_was_reached(monkeypatch):
+    import pytest
+    from stormwatch.care import send_care_reminders
+    http, calls = _care_service(monkeypatch, CARE)
+
+    def send(sub, payload):
+        raise OSError("private endpoint")
+    with pytest.raises(RuntimeError) as e:
+        send_care_reminders(send=send, session=http)
+    assert "private" not in str(e.value)
+    assert [c[0] for c in calls] == ["claim", "release"]
+
+    http, calls = _care_service(monkeypatch, CARE, fail_claim=True)
+    with pytest.raises(RuntimeError):
+        send_care_reminders(send=lambda *a: pytest.fail("must not send unmarked"), session=http)
+
+
+def test_care_waits_for_the_service(monkeypatch):
+    from stormwatch.care import send_care_reminders
+    http, _ = _care_service(monkeypatch, None)
+    assert send_care_reminders(session=http) == 0
+    monkeypatch.delenv("SIGNUP_URL")
+    assert send_care_reminders(session=http) == 0

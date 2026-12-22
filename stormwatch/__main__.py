@@ -11,6 +11,7 @@ import requests
 
 from .alerts import decide, message, spanish_title
 from .assess import assess, threshold_for
+from .care import send_care_reminders
 from .config import Config
 from .forecast import fetch_forecast
 from .ingredients import fetch_ingredients
@@ -257,6 +258,9 @@ def main(argv=None):
             state["last_alert"] = {"at": now.isoformat(), "title": title, "sent": bool(sent), "phones": phones}
         args.state.parent.mkdir(parents=True, exist_ok=True)
         args.state.write_text(json.dumps(state, indent=1))
+
+    if args.notify:         # after the storm alert, which matters more
+        safe("pet care reminders", send_care_reminders, errors)
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
