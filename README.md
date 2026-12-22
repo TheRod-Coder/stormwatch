@@ -158,7 +158,7 @@ Mozilla, Microsoft), and at most 1000 phones. For storm alerts it stores nothing
 
 ## Pet care (medication, food, baths)
 
-A card in the app for any owner: add each medication (dose, times a day, box or bottle size, how much is left), food
+The app's second tab, for any owner: add each medication (dose, times a day, box or bottle size, how much is left), food
 (grams a day, bag size) and baths (every how many days). The app works out when each one runs out and sends a phone
 reminder some days before (7 unless changed), another 2 days before, and one on the day a bath is due, all at 9:00 in
 the time zone of the phone that last changed the list. It counts what should have been used, not what was really
