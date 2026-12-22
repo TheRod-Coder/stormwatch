@@ -32,6 +32,11 @@ jobs:
         run: echo "SIGNUP_URL=$(scripts/signup_url.sh)" >> "$GITHUB_ENV"
       - name: Add the newest satellite lightning
         run: python -m stormwatch.glm_dense --update --out results
+      - name: Add the newest satellite moisture, Argentine 4 km forecasts and INUMET rain
+        run: |
+          python -m stormwatch.airmass --update --out results
+          python -m stormwatch.smn_wrf --update --out results
+          python -m stormwatch.inumet --out results
       - name: Retrain and test
         env:
           PUSH_SECRET: ${{ secrets.PUSH_SECRET }}
@@ -43,6 +48,6 @@ jobs:
         run: |
           git config user.name "stormwatch"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/glm_dense.json.gz results/predictor.md results/predictor.json stormwatch/predictor_model.json
+          git add results/glm_dense.json.gz results/airmass.json.gz results/smn_wrf.json.gz results/inumet.json.gz results/predictor.md results/predictor.json stormwatch/predictor_model.json
           git commit -m "Monthly predictor retraining $(date -u +%Y-%m-%d)" || exit 0
           git push

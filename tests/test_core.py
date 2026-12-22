@@ -685,6 +685,109 @@ def test_tomorrow_io_parse_reuse_and_no_key():
     assert sc["steps"] == 2 and sc["brier_skill"] > 0
 
 
+def test_smn_wrf_run_choice_features_and_reuse():
+    from stormwatch import smn_wrf as W
+    at = lambda h, m=0, d=22: datetime(2026, 12, d, h, m, tzinfo=timezone.utc)
+    assert W.run_for(at(14, 55)) == at(0) and W.run_for(at(15)) == at(12) and W.run_for(at(2)) == at(12, d=21)
+    hour = lambda mm: [mm, mm / 10, 0.0] * 3
+    hours = {h: hour(0.0) for h in W.LIVE_LEADS}
+    hours[10] = hour(20.0)
+    f = W.rain_features(hours, at(12), at(15))              # forecast hours 4 to 15
+    assert f["smnwrf_max50"] > 0.7 and f["smnwrf_soon"] == 0      # the rain comes after the first six hours
+    assert W.rain_features(hours, at(12), at(23))["smnwrf_max50"] == 0       # already past
+    assert W.rain_features({4: hour(1.0)}, at(12), at(15)) is None           # too few hours to be fair
+    calls = []
+    def read(items):
+        calls.append(items[0][0])
+        return [hour(1.0) if items[0][0] == at(12) else None for _ in items]
+    block = W.fetch_smn_wrf(Config(), now=at(16), read=read)
+    assert W.fetch_smn_wrf(Config(), now=at(20), previous=block, read=read) is block and len(calls) == 1
+    late = W.fetch_smn_wrf(Config(), now=at(3, 10, d=23), previous=block, read=read)      # next run not there yet
+    assert late is block and W.live_features(late, at(3, 10, d=23)) and W.live_features(late, at(12, d=23)) is None
+
+
+def test_airmass_features_missing_and_stormy():
+    from stormwatch.airmass import air_features
+    cloudy = air_features({"clear_near": 0.0, "clear_up": 0.3})
+    assert cloudy["air_cape_near"] == 0 and cloudy["air_clear_up"] == 0.3
+    calm = air_features({"clear_near": 1.0, "CAPE_near": 0.0, "LI_near": 8.0, "TPW_near": 15.0})
+    stormy = air_features({"clear_near": 1.0, "CAPE_near": 1500.0, "LI_near": -5.0, "TPW_near": 45.0})
+    assert all(0 < calm[k] < stormy[k] for k in ("air_cape_near", "air_li_near", "air_tpw_near"))
+
+
+def test_predictor_falls_back_to_basic_model_without_the_added_sources():
+    from stormwatch import predictor as P
+    now = datetime(2026, 12, 20, 3, tzinfo=timezone.utc)
+    raw = {m: {} for m in P.MODELS + P.DAY1_MODELS}
+    m = lambda names, bias: {"names": names, "mean": [0] * len(names), "std": [1] * len(names),
+                             "weights": [1] * len(names), "bias": bias, "alert_cut": 0.3}
+    model = {"trained": "t", "horizons": {"tomorrow": m(["season_sin", "air_cape_up"], 2)},
+             "basic": {"tomorrow": m(["season_sin"], -2)}}
+    air = {"clear_up": 0.9, "CAPE_up": 900.0}
+    full = P.live_chances({"raw": raw}, {}, now, model=model, air=air)["tomorrow"]
+    basic = P.live_chances({"raw": raw}, {}, now, model=model)["tomorrow"]
+    assert full["chance"] > 0.8 and "basic" not in full and basic["chance"] < 0.2 and basic["basic"]
+    assert "tomorrow" not in P.live_chances({"raw": raw}, {}, now, model={**model, "basic": {}})
+
+
+def test_added_histories_join_and_train_both_models():
+    import random
+    from stormwatch import predictor as P
+    random.seed(2)
+    start = (P.TEST_FROM - timedelta(days=900)).replace(hour=3)
+    rows, air, runs = [], {}, {}
+    for i in range(1200):
+        t = start + timedelta(hours=24 * i)
+        x = random.random()
+        rows.append({"horizon": "next12", "t0": t.isoformat(), "storm": int(random.random() < x * 0.5), "rules": 0,
+                     "signal": random.random()})
+        air[t.strftime("%Y-%m-%dT%H:%M")] = {"clear_near": 1.0, "CAPE_near": x * 2000}
+        if i % 50:                                                   # some runs are missing from the archive
+            runs[(t - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")] = {str(h): [x * 20, x, 0.0] * 3 for h in range(4, 25)}
+    joined = P.add_smn_wrf(P.add_airmass(rows, air), runs)
+    assert "smnwrf_max50" in joined[1] and "smnwrf_max50" not in joined[0] and "air_cape_near" in joined[0]
+    model, report = P.train_and_test(joined, learners=("logistic",))
+    assert "smnwrf_max50" in model["horizons"]["next12"]["names"]
+    assert model["basic"]["next12"]["names"] == ["rules", "signal"]
+    r = report["next12"]
+    assert r["predictor"]["brier_skill"] > r["without_added"]["predictor"]["brier_skill"]
+    assert "Without satellite air" in P.report_md(report)
+
+
+def test_inumet_parse_window_and_outage():
+    import requests as rq
+    from stormwatch import inumet as I
+    payload = {"estaciones": [{"displayName": "Colonia"}, {"displayName": "Elsewhere"}],
+               "fechas": [f"2026-12-22T{h}:00:00.000-03:00" for h in (16, 17, 18, 19)],
+               "observaciones": [{"iFechas": [0, 1, 2, 3], "datos": [[9.0, 1.0, None, 2.5], [5, 5, 5, 5]]}]}
+    series = I.parse(payload)
+    assert list(series) == ["Colonia"] and series["Colonia"]["2026-12-22T22:00"] == 2.5       # 19:00 here is 22:00 UTC
+    at = lambda h, m=0: datetime(2026, 12, 22, h, m, tzinfo=timezone.utc)
+    assert I.recent_rain(series, at(22))["Colonia"] == 3.5 and I.recent_rain(series, at(10)) is None
+
+    class Site:
+        calls, up = 0, True
+        def get(self, *a, **k):
+            self.calls += 1
+            if not self.up:
+                raise rq.ConnectionError("down")
+            class R:
+                raise_for_status = staticmethod(lambda: None)
+                json = staticmethod(lambda: payload)
+            return R
+    site = Site()
+    block = I.fetch_inumet(now=at(22, 40), session=site)
+    assert block["rain_3h_mm"]["Colonia"] == 3.5 and I.rain_inputs(block["rain_3h_mm"])["inumet_rain_colonia"] > 0.4
+    assert I.fetch_inumet(now=at(22, 50), session=site, previous=block) is block and site.calls == 1
+    site.up = False
+    assert I.fetch_inumet(now=at(23, 30), session=site, previous=block) is block           # site down: still recent enough
+    try:
+        I.fetch_inumet(now=at(22) + timedelta(hours=4), session=site, previous=block)
+        assert False, "old readings must not be reused"
+    except rq.ConnectionError:
+        pass
+
+
 def test_push_carries_a_fallback_the_iphone_shows_by_itself(monkeypatch):
     import json as _json
     from stormwatch.push import send_push
