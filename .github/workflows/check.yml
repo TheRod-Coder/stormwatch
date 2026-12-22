@@ -60,6 +60,7 @@ jobs:
         env:
           STORMWATCH_LAT: ${{ secrets.STORMWATCH_LAT }}
           STORMWATCH_LON: ${{ secrets.STORMWATCH_LON }}
+          TOMORROW_API_KEY: ${{ secrets.TOMORROW_API_KEY }}
           CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           PUSH_SECRET: ${{ secrets.PUSH_SECRET }}

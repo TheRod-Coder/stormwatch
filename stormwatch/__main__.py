@@ -20,6 +20,7 @@ from .upstream import fetch_upstream
 from .satellite import fetch_satellite
 from .smn import fetch_smn
 from .metoffice import fetch_metoffice
+from .tomorrowio import fetch_tomorrow, max_within
 from .weather import calm_spells, fetch_weather, storm_hours, use_observed
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
@@ -154,7 +155,8 @@ def append_log(path, status, now, keep_days=120):
            "satellite_growing": len((status.get("satellite") or {}).get("storms") or []),
            "smn_alerts": len((status.get("smn") or {}).get("alerts") or []),
            "metoffice_max_12h": max((w["chance"] for w in ((status.get("metoffice") or {}).get("windows") or [])[:4]),
-                                    default=None)}
+                                    default=None),
+           "tomorrow_max_12h": max_within(status.get("tomorrow"), now)}
     cutoff = (now - timedelta(days=keep_days)).isoformat()
     rows = []
     if path.exists():
@@ -204,6 +206,8 @@ def main(argv=None):
     weather = safe("weather", lambda: fetch_weather(cfg), errors)
     prev_mo = previous_block(args.previous, "metoffice")
     metoffice = safe("metoffice", lambda: fetch_metoffice(cfg, previous=prev_mo), errors)
+    prev_tio = previous_block(args.previous, "tomorrow")
+    tomorrow = safe("tomorrow", lambda: fetch_tomorrow(cfg, previous=prev_tio), errors)
     if weather and upstream:
         home = next((x for x in upstream["stations"] if x["station"] == "SUMU"), None)
         weather["now"] = use_observed(weather["now"], home, datetime.now(timezone.utc))
@@ -224,6 +228,7 @@ def main(argv=None):
     status["satellite"] = satellite
     status["smn"] = smn
     status["metoffice"] = metoffice
+    status["tomorrow"] = tomorrow
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
                                                     "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {

@@ -24,6 +24,10 @@ It combines three free, live layers:
    within 12 h). On its 30-day archive it had Brier skill 0.24 within 12 h; see `results/metoffice.md`. The
    "Met Office history" workflow saves it weekly, since the bucket keeps only 30 days.
 2g. **Radar** on the map from RainViewer (free for personal use, credited).
+2h. **Tomorrow.io thunderstorm chance** (free plan, needs a free key in the `TOMORROW_API_KEY` secret;
+   skipped without one): hourly thunderstorm probability for the next 48 h, asked every 30 minutes
+   (48 of the 500 free daily calls). Watched only: shown on the page and logged as `tomorrow_max_12h`,
+   but it does not change the alert level until its live record is scored against Carrasco thunder.
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 
