@@ -1,6 +1,6 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
 importScripts("care-core.js");
-const CACHE = "stormwatch-v14";
+const CACHE = "stormwatch-v15";
 const PREFS = "stormwatch-prefs";          // the page stores the chosen language and the family code here
 const SHELL = ["./", "index.html", "config.js", "care-core.js", "care.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];

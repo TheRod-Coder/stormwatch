@@ -153,6 +153,11 @@
       <div class="big" id="mo-main">–</div>
       <div class="muted" id="mo-detail"></div>
     </section>
+    <section id="tio" hidden>
+      <h2 data-es="Tormentas según Tomorrow.io">Tomorrow.io thunderstorm chance</h2>
+      <div class="big" id="tio-main">–</div>
+      <div class="muted" id="tio-detail"></div>
+    </section>
     <section>
       <h2 data-es="Temporada">Season</h2>
       <div class="big" id="season-phase">–</div>
@@ -301,6 +306,7 @@ function render(s) {
   drawThunder(s);
   drawOwn(s);
   drawMetOffice(s);
+  drawTomorrow(s);
   drawNow(s);
   drawChart(s);
   drawRainWind(s);
@@ -407,6 +413,19 @@ function drawMetOffice(s) {
   $("mo-detail").textContent = say("Chance of lightning in Montevideo, every 3 hours: ", "Probabilidad de rayos en Montevideo, cada 3 horas: ") +
     next.join(" · ") + say(". Free Met Office open data (CC BY-SA 4.0); 30% or more raises a watch.",
                            ". Datos abiertos gratuitos del Met Office (CC BY-SA 4.0); desde 30% se activa una vigilancia.");
+}
+
+// Tomorrow.io, watched only: shown here and scored, but it does not change the alert level yet.
+function drawTomorrow(s) {
+  const hs = (s.tomorrow && s.tomorrow.hours || []).filter(h => h.thunder != null && new Date(h.t).getTime() + 36e5 > Date.now());
+  $("tio").hidden = !hs.length;
+  if (!hs.length) return;
+  const pc = x => `${Math.round(x * 100)}%`;
+  const top = hs.reduce((a, b) => b.thunder > a.thunder ? b : a);
+  $("tio-main").textContent = say(`${pc(hs[0].thunder)} now · up to ${pc(top.thunder)} ${when(top.t)}`,
+                                  `${pc(hs[0].thunder)} ahora · hasta ${pc(top.thunder)} el ${when(top.t)}`);
+  $("tio-detail").textContent = say("Chance of a thunderstorm by the hour, next 48 h. Being tested: it does not change the alert level yet.",
+                                    "Probabilidad de tormenta por hora, próximas 48 h. En prueba: todavía no cambia el nivel de alerta.");
 }
 
 function drawOwn(s) {

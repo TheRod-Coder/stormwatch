@@ -666,3 +666,20 @@ def test_long_warning_is_repeated_every_six_hours():
     title, st = decide("warning", t + timedelta(hours=6), st)
     assert title.startswith("Still on: STORM WARNING")
     assert spanish_title(title).startswith("Sigue vigente: AVISO")
+
+
+def test_tomorrow_io_parse_reuse_and_no_key():
+    from stormwatch.tomorrowio import fetch_tomorrow, max_within, parse, score_log
+    payload = {"data": {"timelines": [{"intervals": [
+        {"startTime": "2026-12-22T21:00:00Z", "values": {"thunderstormProbability": 20, "weatherCode": 1001}},
+        {"startTime": "2026-12-22T22:00:00Z", "values": {"thunderstormProbability": 65, "weatherCode": 8000}}]}]}}
+    hours = parse(payload)
+    assert hours[1]["thunder"] == 0.65 and hours[1]["storm_code"]
+    now = datetime(2026, 12, 22, 21, 10, tzinfo=timezone.utc)
+    assert fetch_tomorrow(Config(), now=now, key="") is None
+    prev = {"fetched": (now - timedelta(minutes=10)).isoformat(), "hours": hours}
+    assert fetch_tomorrow(Config(), now=now, previous=prev, key="x")["hours"] == hours   # no new call
+    assert max_within(prev, now) == 0.65
+    rows = [{"t": "2026-12-22T21:00+00:00", "tomorrow_max_12h": 0.65}, {"t": "2026-12-23T12:00+00:00", "tomorrow_max_12h": 0.1}]
+    sc = score_log(rows, [datetime(2026, 12, 22, 23, 0, tzinfo=timezone.utc)])
+    assert sc["steps"] == 2 and sc["brier_skill"] > 0
