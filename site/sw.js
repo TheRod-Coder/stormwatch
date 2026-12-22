@@ -1,7 +1,8 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
-const CACHE = "stormwatch-v12";
-const PREFS = "stormwatch-prefs";          // the page stores the chosen language here
-const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
+importScripts("care-core.js");
+const CACHE = "stormwatch-v13";
+const PREFS = "stormwatch-prefs";          // the page stores the chosen language and the family code here
+const SHELL = ["./", "index.html", "config.js", "care-core.js", "care.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
 
 self.addEventListener("install", e => {
@@ -32,11 +33,22 @@ async function language() {
   } catch {}
   return (self.navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en";
 }
+// Pet care reminders arrive encrypted; the family code on this phone opens them. Without it, show the plain fallback.
+async function showCare(msg, lang, es) {
+  let text = { title: es ? msg.title_es : msg.title, body: es ? msg.body_es : msg.body };
+  try {
+    const code = await (await (await caches.open(PREFS)).match("family")).text();
+    text = (await CareCore.open(code, msg.care))[lang === "es" ? "es" : "en"];
+  } catch {}
+  return self.registration.showNotification(text.title, { body: text.body, icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png", tag: "care-" + msg.ref });
+}
 self.addEventListener("push", e => {
   let msg = { title: "Stormwatch", body: "Storm outlook changed. Tap to open." };
   try { msg = { ...msg, ...e.data.json() }; } catch {}
-  e.waitUntil(language().then(lang => {
+  e.waitUntil(language().then(async lang => {
     const es = lang === "es" && msg.title_es;
+    if (msg.care) return showCare(msg, lang, es);
     return self.registration.showNotification(es ? msg.title_es : msg.title, {
       body: es ? msg.body_es : msg.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
       tag: "stormwatch", renotify: true,

@@ -75,6 +75,18 @@ def forget(secret, endpoint, session=None):
                                      headers={"Authorization": "Bearer " + list_token(secret)})
 
 
+def web_push_sender(secret, ttl=TTL_SECONDS):
+    """A function that sends one payload to one phone, signed with our key."""
+    from py_vapid import Vapid02
+    from pywebpush import webpush
+    vapid = Vapid02(private_key=private_key(secret))
+
+    def send(sub, payload):
+        webpush(sub, payload, vapid_private_key=vapid, vapid_claims={"sub": CONTACT, "exp": int(time.time()) + 3600},
+                ttl=ttl, headers={"Urgency": "high"}, timeout=30)
+    return send
+
+
 def push_public_key():
     secret = os.environ.get("PUSH_SECRET")
     return public_key(secret) if secret else None
@@ -101,13 +113,7 @@ def send_push(title, body, send=None, fetch_signups=signed_up, drop=forget, span
         print("[push not sent: phone alerts are not set up]")
         return 0
     if send is None:
-        from py_vapid import Vapid02
-        from pywebpush import webpush
-        vapid = Vapid02(private_key=private_key(secret))
-
-        def send(sub, payload):
-            webpush(sub, payload, vapid_private_key=vapid, vapid_claims={"sub": CONTACT, "exp": int(time.time()) + 3600},
-                    ttl=TTL_SECONDS, headers={"Urgency": "high"}, timeout=30)
+        send = web_push_sender(secret)
 
     message = {"title": title, "body": body[:MAX_BODY]}
     if spanish:
