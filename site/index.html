@@ -203,6 +203,7 @@ const PHASES = ES ? { strong_el_nino: "El Niño fuerte", moderate_el_nino: "El N
   weak_el_nino: "Weak El Niño", neutral: "Neutral", la_nina: "La Niña" };
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 const COMPASS_ES = ["norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste"];
+const dirWord = w => ES ? (COMPASS_ES[COMPASS.indexOf(w)] || w) : w;     // "northwest" -> "noroeste"
 const compass = d => (ES ? COMPASS_ES : COMPASS)[Math.floor(((d + 22.5) % 360) / 45)];
 // Directions the server already wrote out in English words.
 const dir = w => ES && COMPASS.includes(w) ? COMPASS_ES[COMPASS.indexOf(w)] : w;
@@ -231,6 +232,9 @@ function render(s) {
   $("level").textContent = lv.name;
   $("what").textContent = lv.what;
   $("updated").textContent = say("Updated ", "Actualizado ") + ago(s.generated_at);
+  const late = Date.now() - new Date(s.generated_at) > 20 * 60000;      // checks run every 5 minutes
+  $("updated").style.color = late ? "#f85149" : "";
+  if (late) $("updated").textContent += say(" · not updating, alerts may be delayed", " · sin actualizar, las alertas pueden demorar");
   shownLevel = s.level;
   $("nostorm-btn").hidden = s.level === "clear";      // only useful while Stormwatch is warning of something
 
@@ -512,8 +516,10 @@ function drawStorms(s) {
   const coming = storms.filter(x => x.eta_hours != null).sort((a, b) => a.eta_hours - b.eta_hours);
   if (!storms.length) {
     $("storm-summary").textContent = say("None nearby", "Ninguna cerca");
+    const few = l.nearest_strike ? say(` Only scattered strikes (nearest ${l.nearest_strike.km} km ${dirWord(l.nearest_strike.direction)}).`,
+                                       ` Solo rayos sueltos (el más cercano a ${l.nearest_strike.km} km al ${dirWord(l.nearest_strike.direction)}).`) : "";
     $("storm-detail").textContent = say(`No active storm within ${s.area.radius_km} km in the last 10 minutes.`,
-                                      `Ninguna tormenta activa a menos de ${s.area.radius_km} km en los últimos 10 minutos.`);
+                                      `Ninguna tormenta activa a menos de ${s.area.radius_km} km en los últimos 10 minutos.`) + few;
   } else if (coming.length) {
     const c = coming[0];
     $("storm-summary").textContent = say(`Arriving in about ${eta(c.eta_hours)}`, `Llega en ${unas(c.eta_hours)}`);
@@ -741,6 +747,8 @@ async function load() {
 }
 load();
 setInterval(load, 60000);
+// Reopening the Home Screen app resumes the old page; refresh right away instead of up to a minute later.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => showAlerts());
 
