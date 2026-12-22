@@ -23,7 +23,15 @@ CONTACT = "https://therod-coder.github.io"
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 TTL_SECONDS = 3 * 3600  # an alert that waited 3 hours in Apple's queue is stale
 
-MAX_BODY = 1300       # both languages must fit in one push (about 4 KB)
+MAX_BODY = 1000       # both languages and the fallback must fit in one push (about 4 KB)
+SITE = "https://therod-coder.github.io/stormwatch/"
+FALLBACK_BODY = 300
+
+
+def declarative(title, body):
+    """iPhone's Declarative Web Push (iOS 18.4+): the phone shows this notification by itself if the app's
+    background code fails to show one, so an alert can't be lost on the phone. Other browsers ignore it."""
+    return {"web_push": 8030, "notification": {"title": title, "body": body[:FALLBACK_BODY], "navigate": SITE}}
 
 
 def private_key(secret):
@@ -109,13 +117,14 @@ def send_push(title, body, send=None, fetch_signups=signed_up, drop=forget, span
         if sub.get("endpoint") and sub["endpoint"] not in seen:
             seen.add(sub["endpoint"])
             subs.append((sub, from_signup))
+    print(f"[push: {len(own)} phone(s) in PUSH_SUBSCRIPTIONS, {len(others)} signed up, {len(subs)} different]")
     if not secret or not subs:
         print("[push not sent: phone alerts are not set up]")
         return 0
     if send is None:
         send = web_push_sender(secret)
 
-    message = {"title": title, "body": body[:MAX_BODY]}
+    message = {**declarative(title, body), "title": title, "body": body[:MAX_BODY]}
     if spanish:
         message.update(title_es=spanish[0], body_es=spanish[1][:MAX_BODY])
     payload = json.dumps(message, ensure_ascii=False)

@@ -139,5 +139,6 @@ test("alert worker opens reminders, and always shows something", async () => {
   prefs.family = C.newCode(); await push(m);                      // another family's code
   await push({ title: "Storm", body: "o", title_es: "Tormenta", body_es: "o" });
   assert.deepEqual(shown.map(s => s[0]), ["Reminder", "Buy X", "Comprar X", "Recordatorio", "Tormenta"]);
-  assert.deepEqual(shown.map(s => s[2]), ["care-r", "care-r", "care-r", "care-r", "stormwatch"]);
+  assert.deepEqual(shown.slice(0, 4).map(s => s[2]), ["care-r", "care-r", "care-r", "care-r"]);
+  assert.match(shown[4][2], /^storm-\d+$/);             // each storm alert has its own tag
 });

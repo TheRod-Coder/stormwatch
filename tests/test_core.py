@@ -786,3 +786,18 @@ def test_inumet_parse_window_and_outage():
         assert False, "old readings must not be reused"
     except rq.ConnectionError:
         pass
+
+
+def test_push_carries_a_fallback_the_iphone_shows_by_itself(monkeypatch):
+    import json as _json
+    from stormwatch.push import send_push
+    monkeypatch.setenv("PUSH_SECRET", "x")
+    monkeypatch.setenv("PUSH_SUBSCRIPTIONS", '{"endpoint": "https://web.push.apple.com/a", "keys": {}}')
+    sent = []
+    long_es = "Línea con acentos: tormenta próxima, ráfagas y lluvia. " * 60
+    send_push("STORM WARNING", "Line " * 600, send=lambda sub, p: sent.append(p),
+              fetch_signups=lambda s: [], spanish=("AVISO DE TORMENTA", long_es))
+    msg = _json.loads(sent[0])
+    assert msg["web_push"] == 8030 and msg["notification"]["title"] == "STORM WARNING"
+    assert msg["notification"]["navigate"].startswith("https://")
+    assert len(sent[0].encode()) < 3800          # Web Push allows about 4 KB after encryption

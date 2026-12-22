@@ -1,6 +1,6 @@
 // Keeps the app shell available offline. The outlook itself is always fetched fresh.
 importScripts("care-core.js");
-const CACHE = "stormwatch-v15";
+const CACHE = "stormwatch-v16";
 const PREFS = "stormwatch-prefs";          // the page stores the chosen language and the family code here
 const SHELL = ["./", "index.html", "config.js", "care-core.js", "care.js", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "icons/icon-192.png"];
@@ -43,17 +43,22 @@ async function showCare(msg, lang, es) {
   return self.registration.showNotification(text.title, { body: text.body, icon: "icons/icon-192.png",
     badge: "icons/icon-192.png", tag: "care-" + msg.ref });
 }
+// Every storm alert gets its own tag, so each one stays on the phone instead of replacing the last.
+// If anything here fails, still show the alert: iPhone drops alerts (and later the whole sign-up) otherwise,
+// and the push also carries a plain copy the phone shows by itself as a last resort.
 self.addEventListener("push", e => {
   let msg = { title: "Stormwatch", body: "Storm outlook changed. Tap to open." };
   try { msg = { ...msg, ...e.data.json() }; } catch {}
+  const plain = () => self.registration.showNotification(msg.title, {
+    body: msg.body, icon: "icons/icon-192.png", tag: "storm-" + Date.now() });
   e.waitUntil(language().then(async lang => {
     const es = lang === "es" && msg.title_es;
     if (msg.care) return showCare(msg, lang, es);
     return self.registration.showNotification(es ? msg.title_es : msg.title, {
       body: es ? msg.body_es : msg.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
-      tag: "stormwatch", renotify: true,
+      tag: "storm-" + Date.now(),
     });
-  }));
+  }).catch(plain));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
