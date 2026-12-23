@@ -6,6 +6,9 @@ on:
       start:
         description: "First day to replay"
         default: "2023-01-01"
+      end:
+        description: "Last day (training-data only)"
+        default: ""
       candidates:
         description: "Also score candidate models"
         type: boolean
@@ -73,7 +76,7 @@ jobs:
         run: python -m stormwatch.glm_dense --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Collect the predictor's training data
         if: ${{ inputs.task == 'training-data' }}
-        run: python -m stormwatch.predictor --rows-only --start "${{ inputs.start || '2023-01-01' }}" --out results
+        run: python -m stormwatch.predictor --rows-only --start "${{ inputs.start }}" --end "${{ inputs.end || '2023-12-31' }}" --out results
       - name: Collect INUMET rain readings
         if: ${{ inputs.task == 'inumet' }}
         run: python -m stormwatch.inumet --out results

@@ -100,6 +100,24 @@ def fetch_truth(start, end, session):
 
 # ---------- forecasts ----------
 
+CHUNK_DAYS = 122         # longer requests to Open-Meteo's archives often time out
+
+
+def get_archive(session, url, params, tries=7):
+    """Open-Meteo's archives answer 429 when busy and sometimes hang: wait and ask again."""
+    for attempt in range(tries):
+        last = attempt == tries - 1
+        try:
+            r = session.get(url, params=params, timeout=90)
+            if r.status_code != 429 and r.status_code < 500 or last:
+                r.raise_for_status()
+                return r
+        except (requests.ConnectionError, requests.Timeout):
+            if last:
+                raise
+        time.sleep(20 * (attempt + 1))
+
+
 def fetch_model(model, lead, start, end, session, extra=False):
     """Hourly forecast values for one model and lead, as {variable: {hour: value}}.
     extra: also the predictor's extra ingredients (derived into shear and northerly flow)."""
@@ -107,18 +125,13 @@ def fetch_model(model, lead, start, end, session, extra=False):
     out = defaultdict(dict)
     chunk = start
     while chunk <= end:
-        chunk_end = min(date(chunk.year, 12, 31), end)
+        chunk_end = min(chunk + timedelta(days=CHUNK_DAYS - 1), end)
         suffix = "" if lead == "short" else "_previous_day1"
         url = HIST_URL if lead == "short" else PREV_URL
         params = {"latitude": AIRPORT["lat"], "longitude": AIRPORT["lon"], "timezone": "UTC",
                   "models": model, "start_date": chunk.isoformat(), "end_date": chunk_end.isoformat(),
                   "hourly": ",".join(v + suffix for v in names)}
-        for attempt in range(4):
-            r = session.get(url, params=params, timeout=300)
-            if r.status_code != 429:
-                break
-            time.sleep(60)
-        r.raise_for_status()
+        r = get_archive(session, url, params)
         hourly = r.json()["hourly"]
         times = [datetime.fromisoformat(t).replace(tzinfo=timezone.utc) for t in hourly["time"]]
         for v in names:
@@ -169,16 +182,11 @@ def fetch_area(model, lead, start, end, session):
     url = HIST_URL if lead == "short" else PREV_URL
     chunk = start
     while chunk <= end:
-        chunk_end = min(date(chunk.year, 12, 31), end)
+        chunk_end = min(chunk + timedelta(days=CHUNK_DAYS - 1), end)
         params = {"latitude": ",".join(str(a) for a, _ in pts), "longitude": ",".join(str(b) for _, b in pts),
                   "timezone": "UTC", "models": model, "start_date": chunk.isoformat(),
                   "end_date": chunk_end.isoformat(), "hourly": ",".join(v + suffix for v in VARS)}
-        for attempt in range(6):
-            r = session.get(url, params=params, timeout=300)
-            if r.status_code != 429:
-                break
-            time.sleep(60 * (attempt + 1))
-        r.raise_for_status()
+        r = get_archive(session, url, params)
         for acc, series in zip(per_point, parse_points(r.json(), VARS, suffix)):
             for v, vals in series.items():
                 acc[v].update(vals)

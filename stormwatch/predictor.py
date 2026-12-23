@@ -325,6 +325,17 @@ def source_flags(horizon, t0, model_windows, thunder_hours, pressure_3h, cfg):
     return out
 
 
+FIRST_DAY = date(2021, 3, 23)      # Open-Meteo's archive of short-range GFS forecasts starts here
+
+
+def merge_rows(saved, fresh):
+    """Keep the saved rows outside the freshly collected period, and the fresh ones inside it."""
+    if not fresh:
+        return saved
+    lo, hi = min(r["t0"] for r in fresh), max(r["t0"] for r in fresh)
+    return sorted([r for r in saved if not lo <= r["t0"] <= hi] + fresh, key=lambda r: (r["t0"], r["horizon"]))
+
+
 def fill_older_ecmwf(windows, older):
     """Open-Meteo's ECMWF archive under today's name starts in 2024; before that it is kept as "ecmwf_ifs04"."""
     return {**older, **windows}
@@ -679,7 +690,7 @@ def nostorm_summary(notes):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", default="2023-01-01")
+    ap.add_argument("--start", help="default: a week before the saved training data ends")
     ap.add_argument("--end", default=(date.today() - timedelta(days=2)).isoformat())
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--reuse", action="store_true", help="train from the saved training data")
@@ -687,12 +698,13 @@ def main(argv=None):
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     data = args.out / "training.json.gz"
-    if args.reuse and data.exists():
-        rows = json.loads(gzip.decompress(data.read_bytes()))
-    else:
+    rows = json.loads(gzip.decompress(data.read_bytes())) if data.exists() else []
+    if not (args.reuse and rows):
+        start = date.fromisoformat(args.start) if args.start else \
+            max(datetime.fromisoformat(r["t0"]) for r in rows).date() - timedelta(days=7) if rows else FIRST_DAY
         s = requests.Session()
         s.headers["User-Agent"] = "stormwatch-predictor"
-        rows = build_rows(date.fromisoformat(args.start), date.fromisoformat(args.end), s)
+        rows = merge_rows(rows, build_rows(start, date.fromisoformat(args.end), s))
         data.write_bytes(gzip.compress(json.dumps(rows).encode()))
     if args.rows_only:
         print(f"saved {len(rows)} rows")
