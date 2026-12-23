@@ -67,9 +67,9 @@ def use_observed(now_wx, station, now):
     return out
 
 
-def storm_hours(forecast, ingredients, lightning, threshold, now, tz="America/Montevideo"):
+def storm_hours(forecast, ingredients, lightning, threshold, now, tz="America/Montevideo", predictor=None):
     """Hours that some storm layer flags: ensemble windows over the alert line, model ingredient windows,
-    and the arrival of a storm that is on its way. Ensemble times come in local time without a zone;
+    the arrival of a storm that is on its way, and the next 12 hours while our own predictor warns. Ensemble times come in local time without a zone;
     they get one here, or comparing them with UTC hours crashes (it did on Dec 22, 2026)."""
     from zoneinfo import ZoneInfo
     zone = ZoneInfo(tz)
@@ -85,6 +85,9 @@ def storm_hours(forecast, ingredients, lightning, threshold, now, tz="America/Mo
         if st.get("eta_hours") is not None:
             t = now + timedelta(hours=st["eta_hours"])
             spans.append((t - timedelta(hours=1), t + timedelta(hours=2)))
+    p12 = (predictor or {}).get("next12")
+    if p12 and p12.get("chance") is not None and p12["chance"] >= p12["alert_at"]:
+        spans.append((now, now + timedelta(hours=12)))
     return spans
 
 

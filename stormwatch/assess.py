@@ -57,11 +57,18 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
     raise_to = lambda new: LEVELS[max(LEVELS.index(level), LEVELS.index(new))]
     # Forecast models alone often promise storms that miss Montevideo (Dec 19-20 2026). When Stormwatch's own
     # predictor, which learned from 2023-2026 storms, is below its alert level for the next 12 h, a model-only
-    # "storm within 12 h" is shown as a watch, not a warning. On its test year this cut false alarms from 60% to
-    # 42% while catching 72% of storms instead of 79%.
+    # "storm within 12 h" is shown as a watch, not a warning. At or above that level it raises a warning by itself,
+    # because storms that grow within hours are often missed by every single model (Dec 21 2026).
     p12 = (predictor or {}).get("next12")
     doubt = bool(p12 and p12.get("chance") is not None and p12["chance"] < p12["alert_at"])
     soon = lambda: "watch" if doubt else "warning"
+    own = bool(p12 and p12.get("chance") is not None and not doubt)
+    if own:
+        level = raise_to("warning")
+        lines.append(tr(f"Stormwatch's own forecast: {pct(p12['chance'])} chance of a storm in the next 12 h "
+                        f"(it warns from {pct(p12['alert_at'])}).",
+                        f"Pronóstico propio de Stormwatch: {pct(p12['chance'])} de probabilidad de tormenta en las "
+                        f"próximas 12 h (avisa desde {pct(p12['alert_at'])})."))
     thr = threshold_for(season, cfg)
 
     if season:

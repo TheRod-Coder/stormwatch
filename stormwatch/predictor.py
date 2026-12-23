@@ -242,7 +242,8 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None, air=Non
         p = probability(m, f)
         if inputs is not None:
             inputs[horizon] = {n: round(float(f.get(n, 0.0)), 3) for n in m["names"]}
-        out[horizon] = {"chance": round(p, 3), "alert_at": m["alert_cut"], **({"basic": True} if basic else {})}
+        alert_at = _cfg().own_warning_chance if horizon == "next12" else m["alert_cut"]
+        out[horizon] = {"chance": round(p, 3), "alert_at": alert_at, **({"basic": True} if basic else {})}
     return {"trained": model["trained"], **out}
 
 
