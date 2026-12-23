@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       task:
-        description: "Other job: probe (archive variables), dense-lightning (lightning every 10 min), inumet (hourly rain since 2022)"
+        description: "Other job: probe (archive variables), dense-lightning (lightning every 10 min), inumet (hourly rain since 2022), training-data (past forecasts and storms)"
         default: ""
   push:
     branches: [better-storm-predictions]
@@ -71,6 +71,9 @@ jobs:
       - name: Collect dense lightning history
         if: ${{ inputs.task == 'dense-lightning' }}
         run: python -m stormwatch.glm_dense --start "${{ inputs.start || '2023-01-01' }}" --out results
+      - name: Collect the predictor's training data
+        if: ${{ inputs.task == 'training-data' }}
+        run: python -m stormwatch.predictor --rows-only --start "${{ inputs.start || '2023-01-01' }}" --out results
       - name: Collect INUMET rain readings
         if: ${{ inputs.task == 'inumet' }}
         run: python -m stormwatch.inumet --out results
