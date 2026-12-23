@@ -851,3 +851,47 @@ def test_area_forecasts_are_fetched_again_when_a_new_model_run_arrives(monkeypat
     assert later(30, 0.2) is first and later(5, 7.0) is first and len(calls) == n      # same run, or only just fetched
     assert later(30, 7.0) is not first and len(calls) == 2 * n                         # a new run
     assert later(61, 0.2) is not first
+
+
+def test_no_calm_spell_ahead_still_gives_an_alert_text():
+    from stormwatch.alerts import message
+    from stormwatch.assess import assess
+    from stormwatch.weather import calm_spells
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    hours = _hours(now, 48, over={h: {"rain_mm": 2.0} for h in range(48)})
+    calm = calm_spells(hours, [], CFG, now)
+    assert not calm["now"] and not calm["next_start"]
+    for lang, words in (("en", "no calm spell in the next 48 h"), ("es", "ni un rato de calma")):
+        r = assess(None, None, None, CFG, weather={"hours": hours, "calm": calm}, lang=lang)
+        assert words in message("STORM WARNING", r)
+
+
+def test_metoffice_waits_for_the_near_files_and_replaces_a_bad_copy(monkeypatch):
+    from stormwatch import metoffice as M
+    run = datetime(2026, 12, 23, tzinfo=timezone.utc)
+    now = run + timedelta(minutes=6)
+    name = lambda r, end: (f"{M.PREFIX}/{r:%Y/%m/%d}/T{r:%H%M}Z/{end:%Y%m%dT%H%MZ}-B{r:%Y%m%dT%H%MZ}"
+                           "-lightning_flash_accumulation-PT03H.nc")
+    files = {}
+    put = lambda r, leads: files.setdefault(r, []).extend(name(r, r + timedelta(hours=h)) for h in leads)
+
+    class Bucket:
+        def get(self, url, timeout=None, params=None):
+            class R:
+                content = b""
+                raise_for_status = staticmethod(lambda: None)
+                text = "".join(f"<Key>{k}</Key>" for ks in files.values() for k in ks
+                               if params and k.startswith(params["prefix"]))
+            return R
+    monkeypatch.setattr(M, "read_chances", lambda *a: {"chance": 0.5, "near": 0.6, "site_km": 3})
+    old = run - timedelta(hours=6)
+    put(old, range(3, 49, 3))
+    put(run, range(264, 350, 3))                       # only the files for early January are up
+    assert M.latest_run(now, Bucket())[0] == old
+    put(run, range(3, 46, 3))
+    got = M.fetch_metoffice(CFG, now, Bucket())
+    assert got["run"] == run.isoformat() and len(got["windows"]) == 15 and got["windows"][0]["start"] == run.isoformat()
+    bad = {"run": run.isoformat(), "windows": [{"start": "2027-01-03T00:00:00+00:00", "end": "2027-01-03T03:00:00+00:00",
+                                                "chance": 0.0, "near": 0.0}]}
+    assert M.fetch_metoffice(CFG, now, Bucket(), previous=bad)["windows"] == got["windows"]
+    assert M.fetch_metoffice(CFG, now, Bucket(), previous=got)["windows"] == got["windows"]

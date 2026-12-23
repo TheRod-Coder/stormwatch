@@ -275,7 +275,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                         f"El pronóstico propio de Stormwatch da {pct(p12['chance'])} para las próximas 12 h, bajo "
                         f"su nivel de alerta de {pct(p12['alert_at'])}, así que las tormentas solo de modelos "
                         f"cuentan como vigilancia."))
-    return {"level": level, "lines": lines}
+    return {"level": level, "lines": [x for x in lines if x]}     # an empty line must never stop an alert
 
 
 def calm_line(calm, tz, lang="en"):
@@ -291,3 +291,5 @@ def calm_line(calm, tz, lang="en"):
             return f"Ahora no hay calma. Próximo rato de calma: {fmt(calm['next_start'])}{end}."
         end = "" if calm["open_ended"] else f" to {fmt(calm['next_end'])}"
         return f"Not calm now. Next calm spell: {fmt(calm['next_start'])}{end}."
+    return "Ahora no hay calma, ni un rato de calma en las próximas 48 h." if es else \
+        "Not calm now, and no calm spell in the next 48 h."

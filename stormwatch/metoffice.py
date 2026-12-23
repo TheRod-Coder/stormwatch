@@ -26,6 +26,7 @@ PREFIX = "global-spot-probabilities"
 VAR = "probability_of_number_of_lightning_flashes_per_unit_area_above_threshold"
 KEY_RE = re.compile(r"(\d{8}T\d{4}Z)-B(\d{8}T\d{4}Z)-lightning_flash_accumulation-PT03H\.nc$")
 FULL_RUN = 15            # 3-hour windows per run, out to 45 h
+LONGEST_LEAD = timedelta(hours=48)     # some runs also upload files for two weeks ahead, sometimes before the near ones
 NEAR_KM = 50
 
 
@@ -39,7 +40,13 @@ def run_keys(run, session):
         "list-type": "2", "max-keys": "1000", "prefix": f"{PREFIX}/{run:%Y/%m/%d}/T{run:%H%M}Z/"})
     r.raise_for_status()
     keys = re.findall(r"<Key>([^<]+)</Key>", r.text)
-    return {stamp(m.group(1)): k for k in keys if (m := KEY_RE.search(k))}
+    ends = {stamp(m.group(1)): k for k in keys if (m := KEY_RE.search(k))}
+    return {end: k for end, k in ends.items() if end - run <= LONGEST_LEAD}
+
+
+def complete(run, ends):
+    """Every 3-hour window of the run's first 45 hours is there."""
+    return all(run + timedelta(hours=3 * i) in ends for i in range(1, FULL_RUN + 1))
 
 
 def latest_run(now, session):
@@ -47,7 +54,7 @@ def latest_run(now, session):
     run = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=now.hour % 6)
     for _ in range(8):
         keys = run_keys(run, session)
-        if len(keys) >= FULL_RUN:
+        if complete(run, keys):
             return run, keys
         run -= timedelta(hours=6)
     raise RuntimeError("no complete Met Office run in the last two days")
@@ -74,7 +81,8 @@ def fetch_metoffice(cfg, now=None, session=None, previous=None):
     run, keys = latest_run(now, s)
     if previous and previous.get("run") == run.isoformat():
         windows = [w for w in previous["windows"] if datetime.fromisoformat(w["end"]) > now]
-        return {**{k: v for k, v in previous.items() if k != "from"}, "windows": windows}
+        if {end for end in keys if end > now} <= {datetime.fromisoformat(w["end"]) for w in windows}:
+            return {**{k: v for k, v in previous.items() if k != "from"}, "windows": windows}
     windows = []
     for end in sorted(keys):
         if end <= now:
