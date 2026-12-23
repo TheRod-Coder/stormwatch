@@ -143,20 +143,11 @@
       <button id="nostorm-btn" hidden data-es="🌤️ La tormenta no está acá">🌤️ Predicted storm isn't here</button>
       <div class="muted" id="dog-note"></div>
     </section>
-    <section id="own" hidden>
-      <h2 data-es="Pronóstico propio de Stormwatch">Stormwatch's own forecast</h2>
+    <section id="own">
+      <h2 data-es="Probabilidad de tormenta">Storm chance</h2>
       <div class="big" id="own-main">–</div>
       <div class="muted" id="own-detail"></div>
-    </section>
-    <section id="mo" hidden>
-      <h2 data-es="Rayos según el Met Office">Met Office lightning chance</h2>
-      <div class="big" id="mo-main">–</div>
-      <div class="muted" id="mo-detail"></div>
-    </section>
-    <section id="tio" hidden>
-      <h2 data-es="Tormentas según Tomorrow.io">Tomorrow.io thunderstorm chance</h2>
-      <div class="big" id="tio-main">–</div>
-      <div class="muted" id="tio-detail"></div>
+      <div class="muted" id="own-others"></div>
     </section>
     <section>
       <h2 data-es="Temporada">Season</h2>
@@ -305,8 +296,6 @@ function render(s) {
   $("now-title").textContent = s.here ? say("Now where you are", "Ahora donde estás") : say("Now at home", "Ahora en casa");
   drawThunder(s);
   drawOwn(s);
-  drawMetOffice(s);
-  drawTomorrow(s);
   drawNow(s);
   drawChart(s);
   drawRainWind(s);
@@ -400,47 +389,43 @@ function drawThunder(s) {
   el.innerHTML = bits.join(" ");
 }
 
-// Stormwatch's own predictor, trained on past storms at Carrasco (see results/predictor.md).
-function drawMetOffice(s) {
-  const m = s.metoffice, ws = (m && m.windows || []).filter(w => new Date(w.end) > Date.now());
-  $("mo").hidden = !ws.length;
-  if (!ws.length) return;
-  const pc = x => `${Math.round(x * 100)}%`;
-  const top = ws.reduce((a, b) => b.chance > a.chance ? b : a);
-  $("mo-main").textContent = say(`${pc(ws[0].chance)} now · up to ${pc(top.chance)} ${when(top.start)}`,
-                                 `${pc(ws[0].chance)} ahora · hasta ${pc(top.chance)} el ${when(top.start)}`);
-  const next = ws.slice(0, 8).map(w => `${new Date(w.start).toLocaleTimeString(LOC, { hour: "2-digit", ...H24 })} ${pc(w.chance)}`);
-  $("mo-detail").textContent = say("Chance of lightning in Montevideo, every 3 hours: ", "Probabilidad de rayos en Montevideo, cada 3 horas: ") +
-    next.join(" · ") + say(". Free Met Office open data (CC BY-SA 4.0); 30% or more raises a watch.",
-                           ". Datos abiertos gratuitos del Met Office (CC BY-SA 4.0); desde 30% se activa una vigilancia.");
-}
-
-// Tomorrow.io, watched only: shown here and scored, but it does not change the alert level yet.
-function drawTomorrow(s) {
-  const hs = (s.tomorrow && s.tomorrow.hours || []).filter(h => h.thunder != null && new Date(h.t).getTime() + 36e5 > Date.now());
-  $("tio").hidden = !hs.length;
-  if (!hs.length) return;
-  const pc = x => `${Math.round(x * 100)}%`;
-  const top = hs.reduce((a, b) => b.thunder > a.thunder ? b : a);
-  $("tio-main").textContent = say(`${pc(hs[0].thunder)} now · up to ${pc(top.thunder)} ${when(top.t)}`,
-                                  `${pc(hs[0].thunder)} ahora · hasta ${pc(top.thunder)} el ${when(top.t)}`);
-  $("tio-detail").textContent = say("Chance of a thunderstorm by the hour, next 48 h. Being tested: it does not change the alert level yet.",
-                                    "Probabilidad de tormenta por hora, próximas 48 h. En prueba: todavía no cambia el nivel de alerta.");
+// One storm-chance card: Stormwatch's own predictor first (trained on past storms at Carrasco, see
+// results/predictor.md), then the Met Office and Tomorrow.io peaks for comparison. Those two still run
+// behind the scenes: the Met Office one can raise a watch, and both are logged and scored.
+function othersLine(s) {
+  const pc = x => `${Math.round(x * 100)}%`, live = t => new Date(t).getTime() > Date.now();
+  const parts = [];
+  const mo = (s.metoffice && s.metoffice.windows || []).filter(w => live(w.end));
+  if (mo.length) {
+    const top = mo.reduce((a, b) => b.chance > a.chance ? b : a);
+    parts.push(say(`Met Office up to ${pc(top.chance)} ${when(top.start)}`, `Met Office hasta ${pc(top.chance)} el ${when(top.start)}`));
+  }
+  const tio = (s.tomorrow && s.tomorrow.hours || []).filter(h => h.thunder != null && live(new Date(h.t).getTime() + 36e5));
+  if (tio.length) {
+    const top = tio.reduce((a, b) => b.thunder > a.thunder ? b : a);
+    parts.push(say(`Tomorrow.io up to ${pc(top.thunder)} ${when(top.t)}`, `Tomorrow.io hasta ${pc(top.thunder)} el ${when(top.t)}`));
+  }
+  return parts.length ? say("Others, next 48 h: ", "Otros, próximas 48 h: ") + parts.join(" · ") + "." : "";
 }
 
 function drawOwn(s) {
   const p = s.predictor;
-  if (!p || !(p.next12 || p.tomorrow)) return;
-  $("own").hidden = false;
+  $("own-others").textContent = othersLine(s);
+  if (!p || !(p.next12 || p.tomorrow)) {
+    $("own-main").textContent = say("Updating…", "Actualizando…");
+    $("own-detail").textContent = say("Our model is waiting for the latest forecast data; it usually returns within minutes.",
+                                      "Nuestro modelo espera los últimos datos de pronóstico; suele volver en minutos.");
+    return;
+  }
   const pc = x => x ? `${Math.round(x.chance * 100)}%` : "–";
   $("own-main").textContent = say(`${pc(p.next12)} next 12 h · ${pc(p.tomorrow)} tomorrow`,
                                   `${pc(p.next12)} próximas 12 h · ${pc(p.tomorrow)} mañana`);
   if (p.dog) $("own-main").textContent += say(` · 🐕 ${pc(p.dog)}`, ` · 🐕 ${pc(p.dog)}`);
   const high = [p.next12, p.tomorrow].some(x => x && x.chance >= x.alert_at);
   $("own-detail").textContent = (high ? say("Above its storm alert level. ", "Por encima de su nivel de alerta. ") : "") +
-    say("Chance of a storm over Montevideo, learned from past storms and retrained every month. Tomorrow means 12 to 36 h from now." +
+    say("Stormwatch's own prediction for Montevideo, learned from past storms and retrained every month. Tomorrow means 12 to 36 h from now." +
         (p.dog ? " 🐕 is the chance your dog gets nervous in the next 12 h, learned from your taps." : ""),
-        "Probabilidad de tormenta sobre Montevideo, aprendida de tormentas pasadas y reentrenada cada mes. Mañana = de 12 a 36 h desde ahora." +
+        "Predicción propia de Stormwatch para Montevideo, aprendida de tormentas pasadas y reentrenada cada mes. Mañana = de 12 a 36 h desde ahora." +
         (p.dog ? " 🐕 es la probabilidad de que tu perro se ponga nervioso en las próximas 12 h, aprendida de tus toques." : ""));
 }
 
