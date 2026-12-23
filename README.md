@@ -37,7 +37,7 @@ It combines three free, live layers:
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
 
-Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (storm likely within 12 h, or lightning growing
+Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (our own prediction gives 15% or more for the next 12 h, a storm likely within 12 h, or lightning growing
 within 150 km), `imminent` (lightning growing within 60 km, or lightning within 30 km).
 
 Lessons from the Dec 19-20 2026 false alarm (`results/tracker.md`): the storm tracker's "arrival in X h" was right
@@ -117,8 +117,13 @@ It needs Open-Meteo's archive APIs and Iowa State's METAR archive.
 storms: thunder at Carrasco, satellite lightning within 20 km, and ⛈️ taps in the app. Its inputs are the forecast
 models, extra storm ingredients from GFS and ICON (moisture, shear, northerly flow), upstream airports, Carrasco's
 pressure and satellite lightning movement. It tries a logistic regression and boosted decision trees and keeps the
-one that tests better on the most recent year. Results: `results/predictor.md`. It is shown on the page; alerts still
-use the fixed rules.
+one that tests better on the most recent year. Results: `results/predictor.md`. It is shown on the page, and it
+raises a warning by itself from a 15% chance in the next 12 hours (`own_warning_chance` in `config.py`).
+
+Why 15%: storms that grow within hours, like Dec 21 2026, are often missed by every single forecast model. Replaying 167
+storms from 2023 to 2026, each year with a predictor trained on the others, this warned 70% of storms 6 h or more ahead
+instead of 50%, and 85% instead of 73% at 3 h, for 46 false alerts a year instead of 42 and about 300 more hours under
+warning a year. The replay leaves out the Met Office, SMN and airport watches. Recheck it after a big retraining.
 
 - Retrained on the 3rd of each month by the "Monthly predictor retraining" workflow, which keeps the old model if
   the new one tests clearly worse. It can also be run by hand from the Actions tab.
