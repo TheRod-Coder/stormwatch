@@ -6,9 +6,6 @@ on:
       start:
         description: "First day to replay"
         default: "2023-01-01"
-      end:
-        description: "Last day (training-data only)"
-        default: ""
       candidates:
         description: "Also score candidate models"
         type: boolean
@@ -26,7 +23,7 @@ on:
         type: boolean
         default: false
       task:
-        description: "Other job: probe (archive variables), dense-lightning (lightning every 10 min), inumet (hourly rain since 2022), training-data (past forecasts and storms)"
+        description: "Other job: probe (archive variables), dense-lightning (lightning every 10 min), inumet (hourly rain since 2022)"
         default: ""
   push:
     branches: [better-storm-predictions]
@@ -74,9 +71,6 @@ jobs:
       - name: Collect dense lightning history
         if: ${{ inputs.task == 'dense-lightning' }}
         run: python -m stormwatch.glm_dense --start "${{ inputs.start || '2023-01-01' }}" --out results
-      - name: Collect the predictor's training data
-        if: ${{ inputs.task == 'training-data' }}
-        run: python -m stormwatch.predictor --rows-only --start "${{ inputs.start }}" --end "${{ inputs.end || '2023-12-31' }}" --out results
       - name: Collect INUMET rain readings
         if: ${{ inputs.task == 'inumet' }}
         run: python -m stormwatch.inumet --out results

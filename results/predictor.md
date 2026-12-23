@@ -1,4 +1,4 @@
-# Stormwatch's own predictor: tested on the year from 2025-12-22, trained on the years before
+# Stormwatch's own predictor: tested on the year from 2025-12-23, trained on the years before
 
 Hit rate = share of storm periods it flagged. False alarms = share of its flags with no storm.
 The next-12-hours alert level must catch at least 70% of storms.
@@ -48,35 +48,35 @@ Scoreboard: each source on its own (test year)
 
 ## Tomorrow (12 to 36 hours ahead)
 
-2855 test cases (12% with a storm); trained on 8641.
+2847 test cases (12% with a storm); trained on 5610.
 
 | | Hit rate | False alarms | CSI |
 | --- | --- | --- | --- |
 | Today's rules | 71% | 45% | 0.44 |
-| Predictor, same hit rate (alert at 19%) | 71% | 50% | 0.41 |
-| Predictor, best balance (alert at 42%) | 60% | 36% | 0.45 |
-| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 36%) | 54% | 29% | 0.44 |
+| Predictor, same hit rate (alert at 27%) | 70% | 45% | 0.45 |
+| Predictor, best balance (alert at 48%) | 58% | 28% | 0.47 |
+| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at 37%) | 64% | 36% | 0.47 |
 
-Brier skill without those sources, same moments: 0.39
+Brier skill without those sources, same moments: 0.43
 
-Brier skill of the percentage: 0.41 (chosen: blend, recent x2; logistic, even 0.33, logistic, recent x2 0.35, trees, even 0.39, trees, recent x2 0.41, blend, even 0.39, blend, recent x2 0.41)
+Brier skill of the percentage: 0.44 (chosen: logistic, recent x2; logistic, even 0.42, logistic, recent x2 0.44, trees, even 0.39, trees, recent x2 0.40, blend, even 0.43, blend, recent x2 0.44)
 
 Calibrated: no (it didn't improve the test year)
 
 Left out, set too rarely to learn from: meteofrance_arpege_world_area_thunder, meteofrance_arpege_world_thunder
 
-Signals that matter most: meteofrance_arpege_world_area_rain (+0.073), icon_seamless_area_rain (+0.067), meteofrance_arpege_world_cape (+0.055), gfs_seamless_area_instability (+0.053), air_li_up (+0.045), season_cos (+0.038)
+Signals that matter most: meteofrance_arpege_world_area_cape (+0.268), meteofrance_arpege_world_area_rain (+0.179), gfs_seamless_area_instability (+0.073), icon_seamless_area_rain (+0.063), air_li_up (+0.054), meteofrance_arpege_world_cape (+0.044)
 
 Does the percentage mean what it says? (test year)
 
 | Stated chance | Times | Average stated | Storm really came |
 | --- | --- | --- | --- |
-| 0%-5% | 1835 | 2% | 1% |
-| 5%-10% | 328 | 7% | 9% |
-| 10%-20% | 222 | 14% | 23% |
-| 20%-30% | 87 | 24% | 21% |
-| 30%-50% | 110 | 40% | 27% |
-| 50%-100% | 273 | 76% | 68% |
+| 0%-5% | 1973 | 1% | 1% |
+| 5%-10% | 196 | 7% | 11% |
+| 10%-20% | 195 | 14% | 21% |
+| 20%-30% | 73 | 25% | 38% |
+| 30%-50% | 146 | 40% | 24% |
+| 50%-100% | 264 | 77% | 73% |
 
 Scoreboard: each source on its own (test year)
 

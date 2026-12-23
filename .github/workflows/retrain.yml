@@ -48,6 +48,6 @@ jobs:
         run: |
           git config user.name "stormwatch"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/glm_dense.json.gz results/airmass.json.gz results/smn_wrf.json.gz results/inumet.json.gz results/predictor.md results/predictor.json stormwatch/predictor_model.json
+          git add results/training.json.gz results/glm_dense.json.gz results/airmass.json.gz results/smn_wrf.json.gz results/inumet.json.gz results/predictor.md results/predictor.json stormwatch/predictor_model.json
           git commit -m "Monthly predictor retraining $(date -u +%Y-%m-%d)" || exit 0
           git push

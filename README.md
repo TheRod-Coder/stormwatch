@@ -131,6 +131,8 @@ warning a year. The replay leaves out the Met Office, SMN and airport watches. R
 - Their history is in `results/airmass.json.gz`, `results/smn_wrf.json.gz` and `results/inumet.json.gz`; the monthly retraining adds the newest.
 - Checked and left out (Dec 2026): Blitzortung (its terms ban storm warning systems); INPE's LightningCast maps (Brazil;
   promising, but republishing needs INPE's permission); INPE's Canguçu radar (only reaches northeast Uruguay).
+- Training starts in 2023 for the next 12 hours and in January 2024 for tomorrow, when Open-Meteo's archive of day-ahead
+  forecasts begins. 2021 and 2022 were tested in Dec 2026 and gave no clear gain. Each retraining only downloads what is new.
 - Inputs set in fewer than about 200 past cases (such as "ECMWF forecasts thunder", 9 cases) are left out: too few to
   learn from, and one had learned to lower the storm chance.
 - The inputs behind the live chances are in `status.json` (`predictor_inputs`), and when the next-12-hours chance moves

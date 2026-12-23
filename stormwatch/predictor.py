@@ -326,7 +326,9 @@ def source_flags(horizon, t0, model_windows, thunder_hours, pressure_3h, cfg):
     return out
 
 
-FIRST_DAY = date(2021, 3, 23)      # Open-Meteo's archive of short-range GFS forecasts starts here
+DAY_AHEAD_FROM = date(2024, 1, 1)  # its archive of day-ahead forecasts starts in this month
+# 2021 and 2022 were tested too (Dec 2026): no clear gain on 2024 to 2026, because several sources are missing there.
+FIRST_DAY = date(2023, 1, 1)
 
 
 def merge_rows(saved, fresh):
@@ -335,11 +337,6 @@ def merge_rows(saved, fresh):
         return saved
     lo, hi = min(r["t0"] for r in fresh), max(r["t0"] for r in fresh)
     return sorted([r for r in saved if not lo <= r["t0"] <= hi] + fresh, key=lambda r: (r["t0"], r["horizon"]))
-
-
-def fill_older_ecmwf(windows, older):
-    """Open-Meteo's ECMWF archive under today's name starts in 2024; before that it is kept as "ecmwf_ifs04"."""
-    return {**older, **windows}
 
 
 def any_forecast(horizon, model_windows, starts):
@@ -357,14 +354,10 @@ def build_rows(start, end, session):
     for lead in ("short", "day1"):
         names = MODELS if lead == "short" else MODELS + DAY1_MODELS
         model_windows[lead], area[lead] = {}, {}
-        for m in names:
-            model_windows[lead][m] = windows_from_hourly(fetch_model(m, lead, start, end, session, extra=True))
-            area[lead][m] = fetch_area(m, lead, start, end, session)
-            if m == "ecmwf_ifs025" and lead == "short" and start < ECMWF_RENAMED:
-                until = min(end, ECMWF_RENAMED)
-                old = windows_from_hourly(fetch_model("ecmwf_ifs04", lead, start, until, session))
-                model_windows[lead][m] = fill_older_ecmwf(model_windows[lead][m], old)
-                area[lead][m] = fill_older_ecmwf(area[lead][m], fetch_area("ecmwf_ifs04", lead, start, until, session))
+        since = start if lead == "short" else max(start, DAY_AHEAD_FROM)
+        for m in names if since <= end else []:
+            model_windows[lead][m] = windows_from_hourly(fetch_model(m, lead, since, end, session, extra=True))
+            area[lead][m] = fetch_area(m, lead, since, end, session)
             print(f"{lead} {m}: {len(model_windows[lead][m])} windows, area {len(area[lead][m])}", flush=True)
     rows = []
     t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
@@ -386,9 +379,6 @@ def build_rows(start, end, session):
                                     prev=model_windows["day1"] if horizon == "next12" else None)})
         t0 += timedelta(hours=WINDOW_H)
     return rows
-
-
-ECMWF_RENAMED = date(2024, 3, 1)
 
 
 def _cfg():
@@ -695,7 +685,6 @@ def main(argv=None):
     ap.add_argument("--end", default=(date.today() - timedelta(days=2)).isoformat())
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--reuse", action="store_true", help="train from the saved training data")
-    ap.add_argument("--rows-only", action="store_true", help="only collect the training data")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     data = args.out / "training.json.gz"
@@ -707,9 +696,6 @@ def main(argv=None):
         s.headers["User-Agent"] = "stormwatch-predictor"
         rows = merge_rows(rows, build_rows(start, date.fromisoformat(args.end), s))
         data.write_bytes(gzip.compress(json.dumps(rows).encode()))
-    if args.rows_only:
-        print(f"saved {len(rows)} rows")
-        return
     glm_file = args.out / "glm_dense.json.gz"
     if glm_file.exists():
         try:
