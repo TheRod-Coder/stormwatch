@@ -23,6 +23,11 @@ class Config:
     # Day ahead (12 to 48 h): 42% warned, 44% false. Weaker, so it only raises a watch.
     ingredients_day1: dict = field(default_factory=lambda: {"kind": "combo", "cape": 500, "li": 0, "rain": 1})
 
+    # Stormwatch's own predictor raises a warning by itself from this chance of a storm in the next 12 h. Below it, a storm
+    # that only the forecast models see is a watch. Replaying 167 storms (2023-2026) this warned 70% of them 6 h or more
+    # ahead instead of 50%, with 46 false alerts a year instead of 42.
+    own_warning_chance: float = 0.15
+
     # Upstream stations (METAR). Thresholds are first guesses until the upstream replay says otherwise.
     upstream_thunder_hours: float = 2.0       # thunder reported in the last 2 h counts
     upstream_max_km: float = 400.0

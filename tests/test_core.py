@@ -493,6 +493,35 @@ def test_own_predictor_tempers_model_only_warnings():
     assert assess(None, None, near, CFG, predictor=low)["level"] == "imminent"   # real lightning is never tempered
 
 
+def test_own_predictor_warns_by_itself():
+    from datetime import timezone
+    from stormwatch.weather import calm_spells, storm_hours
+    say = lambda p: {"next12": {"chance": p, "alert_at": CFG.own_warning_chance}}
+    r = assess(None, None, None, CFG, predictor=say(0.15))           # no model, no lightning: still a warning
+    assert r["level"] == "warning" and r["lines"][0].startswith("Stormwatch's own forecast: 15% chance")
+    assert "15% de probabilidad" in assess(None, None, None, CFG, predictor=say(0.15), lang="es")["lines"][0]
+    assert assess(None, None, None, CFG, predictor=say(0.149))["level"] == "clear"
+    assert assess(None, None, None, CFG, predictor={"next12": {"chance": None, "alert_at": 0.15}})["level"] == "clear"
+    assert assess(None, None, None, CFG, predictor=None)["level"] == "clear"
+    # tomorrow's chance does not warn, however high
+    assert assess(None, None, None, CFG, predictor={"tomorrow": {"chance": 0.9, "alert_at": 0.4}})["level"] == "clear"
+    # and the same message never promises calm for those hours
+    now = datetime(2026, 12, 21, 18, tzinfo=timezone.utc)
+    hours = [{"t": now + timedelta(hours=h), "rain_mm": 0, "rain_prob": 0, "gust_kmh": 10, "code": 0} for h in range(48)]
+    calm = calm_spells(hours, storm_hours(None, None, None, 0.4, now, predictor=say(0.4)), CFG, now)
+    assert not calm["now"] and calm["next_start"] == now + timedelta(hours=12)
+    assert calm_spells(hours, storm_hours(None, None, None, 0.4, now, predictor=say(0.1)), CFG, now)["now"]
+
+
+def test_next12_uses_the_configured_warning_level():
+    from datetime import timezone
+    from stormwatch import predictor as P
+    m = {"names": ["season_sin"], "mean": [0], "std": [1], "weights": [0], "bias": 0, "alert_cut": 0.42}
+    model = {"trained": "t", "horizons": {"next12": m, "tomorrow": m}}
+    out = P.live_chances({"raw": {}}, None, datetime(2026, 12, 21, 18, tzinfo=timezone.utc), model=model)
+    assert out["next12"]["alert_at"] == CFG.own_warning_chance and out["tomorrow"]["alert_at"] == 0.42
+
+
 def test_growth_counts_rings():
     from stormwatch.lightning import growth
     r = growth([CFG.lat + 0.1, CFG.lat + 1.0], [CFG.lon, CFG.lon], [CFG.lat + 1.0], [CFG.lon], CFG)

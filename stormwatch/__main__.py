@@ -231,11 +231,6 @@ def main(argv=None):
     if weather and upstream:
         home = next((x for x in upstream["stations"] if x["station"] == "SUMU"), None)
         weather["now"] = use_observed(weather["now"], home, datetime.now(timezone.utc))
-    if weather:
-        now0 = datetime.now(timezone.utc)
-        weather["calm"] = safe("calm", lambda: calm_spells(
-            weather["hours"], storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), now0, cfg.timezone),
-            cfg, now0), errors)
     air = safe("airmass", lambda: fetch_airmass(cfg), errors)
     prev_wrf = previous_block(args.previous, "smn_wrf")
     smn_wrf = safe("smn_wrf", lambda: fetch_smn_wrf(cfg, previous=prev_wrf), errors)
@@ -247,6 +242,12 @@ def main(argv=None):
                                                        lightning=lightning, air=air, rain=rain, gauges=inumet,
                                                        inputs=predictor_inputs),
                      errors)
+    if weather:
+        now0 = datetime.now(timezone.utc)
+        weather["calm"] = safe("calm", lambda: calm_spells(
+            weather["hours"], storm_hours(forecast, ingredients, lightning, threshold_for(season, cfg), now0, cfg.timezone,
+                                          predictor),
+            cfg, now0), errors)
     sources = dict(season=season, forecast=forecast, lightning=lightning, ingredients=ingredients, upstream=upstream,
                    satellite=satellite, smn=smn, weather=weather, metoffice=metoffice, predictor=predictor)
     result, result_es = safe_assess(sources, cfg, errors)
