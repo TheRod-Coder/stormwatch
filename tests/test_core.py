@@ -924,3 +924,41 @@ def test_metoffice_waits_for_the_near_files_and_replaces_a_bad_copy(monkeypatch)
                                                 "chance": 0.0, "near": 0.0}]}
     assert M.fetch_metoffice(CFG, now, Bucket(), previous=bad)["windows"] == got["windows"]
     assert M.fetch_metoffice(CFG, now, Bucket(), previous=got)["windows"] == got["windows"]
+
+
+def test_training_rows_need_a_forecast_and_new_ones_join_the_saved(monkeypatch):
+    from datetime import date
+    from stormwatch import predictor as P, replay
+    day = lambda d: datetime(2023, 12, d, tzinfo=timezone.utc)
+    quiet = {"cape": 0.0, "lifted_index": None, "precipitation": 0.0, "weather_code": 3}
+    slots = [day(1) + timedelta(hours=3 * i) for i in range(8 * 30)]
+    asked = []
+    monkeypatch.setattr(P, "fetch_truth", lambda a, b, s: ({slots[60]}, set(slots)))
+    monkeypatch.setattr(P, "fetch_observations", lambda a, b, s: ({}, {}))
+    monkeypatch.setattr(P, "fetch_model", lambda m, lead, a, b, s, extra=False: asked.append(lead) or {})
+    monkeypatch.setattr(P, "windows_from_hourly", lambda x: {t: quiet for t in slots})
+    monkeypatch.setattr(replay, "fetch_area", lambda *a: {t: quiet for t in slots})
+    rows = P.build_rows(date(2023, 12, 1), date(2023, 12, 20), None)
+    assert {r["horizon"] for r in rows} == {"next12"} and set(asked) == {"short"}       # no day-ahead archive in 2023
+    r = lambda t, v: {"t0": t.isoformat(), "horizon": "next12", "v": v}
+    got = P.merge_rows([r(day(1), 1), r(day(2), 1), r(day(3), 1)], [r(day(2), 2), r(day(3), 2), r(day(4), 2)])
+    assert [x["v"] for x in got] == [1, 2, 2, 2]
+
+
+def test_archive_requests_retry_when_it_hangs(monkeypatch):
+    import requests as rq
+    from stormwatch import replay
+    monkeypatch.setattr(replay.time, "sleep", lambda s: None)
+
+    class S:
+        n = 0
+        def get(self, url, params=None, timeout=None):
+            self.n += 1
+            if self.n == 1:
+                raise rq.Timeout("slow")
+            class R:
+                status_code = 429 if self.n == 2 else 200
+                raise_for_status = staticmethod(lambda: None)
+            return R
+    s = S()
+    assert replay.get_archive(s, "u", {}).status_code == 200 and s.n == 3

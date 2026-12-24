@@ -326,6 +326,25 @@ def source_flags(horizon, t0, model_windows, thunder_hours, pressure_3h, cfg):
     return out
 
 
+DAY_AHEAD_FROM = date(2024, 1, 1)  # its archive of day-ahead forecasts starts in this month
+# 2021 and 2022 were tested too (Dec 2026): no clear gain on 2024 to 2026, because several sources are missing there.
+FIRST_DAY = date(2023, 1, 1)
+
+
+def merge_rows(saved, fresh):
+    """Keep the saved rows outside the freshly collected period, and the fresh ones inside it."""
+    if not fresh:
+        return saved
+    lo, hi = min(r["t0"] for r in fresh), max(r["t0"] for r in fresh)
+    return sorted([r for r in saved if not lo <= r["t0"] <= hi] + fresh, key=lambda r: (r["t0"], r["horizon"]))
+
+
+def any_forecast(horizon, model_windows, starts):
+    """Did the archive hold a forecast for this question? Its day-ahead part only starts in 2024: a row from before
+    would teach the predictor that storms come with every forecast at zero."""
+    return any((model_windows.get(m) or {}).get(s) for m in HORIZON_MODELS[horizon] for s in starts)
+
+
 def build_rows(start, end, session):
     storms, reported = fetch_truth(start, end, session)
     print(f"truth: {len(storms)} thunder windows", flush=True)
@@ -335,9 +354,10 @@ def build_rows(start, end, session):
     for lead in ("short", "day1"):
         names = MODELS if lead == "short" else MODELS + DAY1_MODELS
         model_windows[lead], area[lead] = {}, {}
-        for m in names:
-            model_windows[lead][m] = windows_from_hourly(fetch_model(m, lead, start, end, session, extra=True))
-            area[lead][m] = fetch_area(m, lead, start, end, session)
+        since = start if lead == "short" else max(start, DAY_AHEAD_FROM)
+        for m in names if since <= end else []:
+            model_windows[lead][m] = windows_from_hourly(fetch_model(m, lead, since, end, session, extra=True))
+            area[lead][m] = fetch_area(m, lead, since, end, session)
             print(f"{lead} {m}: {len(model_windows[lead][m])} windows, area {len(area[lead][m])}", flush=True)
     rows = []
     t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
@@ -350,6 +370,8 @@ def build_rows(start, end, session):
             if sum(s in reported for s in starts) < len(starts) * 0.75:
                 continue                                      # airport mostly silent: no reliable truth
             mw = model_windows[LEAD[horizon]]
+            if not any_forecast(horizon, mw, starts):
+                continue
             rows.append({"horizon": horizon, "t0": t0.isoformat(), "storm": int(any(s in storms for s in starts)),
                          "rules": int(rules_flag(horizon, t0, mw, thunder, p3, _cfg())),
                          **source_flags(horizon, t0, mw, thunder, p3, _cfg()),
@@ -659,19 +681,20 @@ def nostorm_summary(notes):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", default="2023-01-01")
+    ap.add_argument("--start", help="default: a week before the saved training data ends")
     ap.add_argument("--end", default=(date.today() - timedelta(days=2)).isoformat())
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--reuse", action="store_true", help="train from the saved training data")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     data = args.out / "training.json.gz"
-    if args.reuse and data.exists():
-        rows = json.loads(gzip.decompress(data.read_bytes()))
-    else:
+    rows = json.loads(gzip.decompress(data.read_bytes())) if data.exists() else []
+    if not (args.reuse and rows):
+        start = date.fromisoformat(args.start) if args.start else \
+            max(datetime.fromisoformat(r["t0"]) for r in rows).date() - timedelta(days=7) if rows else FIRST_DAY
         s = requests.Session()
         s.headers["User-Agent"] = "stormwatch-predictor"
-        rows = build_rows(date.fromisoformat(args.start), date.fromisoformat(args.end), s)
+        rows = merge_rows(rows, build_rows(start, date.fromisoformat(args.end), s))
         data.write_bytes(gzip.compress(json.dumps(rows).encode()))
     glm_file = args.out / "glm_dense.json.gz"
     if glm_file.exists():
