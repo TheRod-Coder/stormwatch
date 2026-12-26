@@ -962,3 +962,74 @@ def test_archive_requests_retry_when_it_hangs(monkeypatch):
             return R
     s = S()
     assert replay.get_archive(s, "u", {}).status_code == 200 and s.n == 3
+
+
+def test_steering_run_step_and_ranges():
+    from stormwatch.steering import LEVELS, byte_ranges, run_and_step
+    run, step = run_and_step(datetime(2026, 12, 26, 17, 5, tzinfo=timezone.utc))
+    assert (run.day, run.hour, step) == (26, 6, 12)
+    run, step = run_and_step(datetime(2026, 12, 26, 0, 10, tzinfo=timezone.utc), older=1)      # previous day, one run back
+    assert (run.day, run.hour, step) == (25, 6, 18)
+    names = [f"{v}:{lev}" for lev in LEVELS for v in ("UGRD", "VGRD")] + ["CAPE:surface"]
+    index = "\n".join(f"{i + 1}:{i * 100}:d=2026122606:{n}:12 hour fcst:" for i, n in enumerate(names))
+    spans = byte_ranges(index)
+    assert len(spans) == 18 and spans[0] == (0, 99) and spans[9] == (100, 199)      # all U first, then all V
+
+
+def test_steering_follows_the_wind_and_the_lightning():
+    import numpy as np
+    from stormwatch.steering import LEVELS, lightning_motion, path, steer
+    cfg = Config(lat=-34.9, lon=-56.2)
+    winds = np.zeros((2, len(LEVELS), 15, 19))
+    winds[0] = 60.0                                           # wind from the west at every height
+    lat, lon = np.array([-34.9, -34.85, -34.95]), np.array([-58.0, -58.05, -57.95])         # about 140 km west
+    storm = lambda: {"lat": -34.9, "lon": -58.0, "nearest_km": 141.0, "flashes": 3, "eta_hours": None}
+    none = np.empty(0)
+    s = storm()
+    got = steer([s], [(lat, lon)], none, none, 2 / 3, winds, cfg)
+    assert 2 < got["eta_hours"] < 4 and got["km"] < 60 and s["closing_kmh"] > 5
+    s = storm()
+    got = steer([s], [(lat, lon)], none, none, 2 / 3, -winds, cfg)                          # now it blows away
+    assert got["eta_hours"] is None and got["km"] > 100 and s["closing_kmh"] <= 5
+    assert steer([], [], none, none, 2 / 3, winds, cfg) == {"km": None, "eta_hours": None}
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(-34.9, 0.15, 60), rng.normal(-58.0, 0.15, 60)
+    east, north = lightning_motion(a, b, a, b - 0.4, 2 / 3)                                 # moved 0.4 degrees east
+    assert 45 < east < 65 and abs(north) < 8
+    eta, near = path(np.array([-90.0]), np.array([0.0]), np.array([30.0, 0.0]), 30, 3)
+    assert abs(eta - 2) < 1e-6 and near < 1
+
+
+def test_storm_path_decides_growth_and_arrival_warnings():
+    growing = {"km": [60, 150], "now": [0, 40], "before": [0, 12]}
+    level = lambda x: assess(None, None, x, CFG)["level"]
+    storm = {"nearest_km": 120.0, "direction": 250, "flashes": 40, "eta_hours": None, "closing_kmh": 2, "speed_kmh": 60}
+    with_storm = lambda path, g=growing: {"storms": [storm], "growth": g, "path": path}
+    calm = {"km": [60, 150], "now": [0, 5], "before": [0, 9]}
+    assert level(with_storm(None)) == "warning"                               # no winds: the plain growth rule
+    assert level(with_storm({"km": 80.0, "eta_hours": None})) == "warning"    # growing and passing close
+    assert level(with_storm({"km": 130.0, "eta_hours": None})) == "clear"     # growing but passing far away
+    assert level(with_storm({"km": 10.0, "eta_hours": 2.5}, calm)) == "warning"     # on its way
+    assert level(with_storm({"km": 10.0, "eta_hours": 5.0}, calm)) == "clear"
+    near = {"km": [60, 150], "now": [4, 40], "before": [0, 12]}
+    assert level(with_storm({"km": 130.0, "eta_hours": None}, near)) == "imminent"  # close lightning always counts
+    es = assess(None, None, with_storm({"km": 10.0, "eta_hours": 2.5}, calm), CFG, lang="es")["lines"]
+    assert any("2,5 h" in x for x in es)
+
+
+def test_tracker_works_without_winds(monkeypatch):
+    import numpy as np
+    from stormwatch import lightning as li
+    lat, lon = np.full(5, CFG.lat), np.full(5, CFG.lon - 1.5)
+
+    def window(start, end, cfg, session, with_times=False):
+        stamps = np.full(5, end.timestamp() - 60)
+        return (lat, lon, 90, stamps) if with_times else (lat, lon, 30)
+
+    def broken(now, session):
+        raise RuntimeError("no winds")
+    monkeypatch.setattr(li, "fetch_window", window)
+    monkeypatch.setattr(li, "predictor_lightning", lambda *a: {})
+    monkeypatch.setattr(li, "fetch_winds", broken)
+    got = li.fetch_lightning(CFG)
+    assert got["path"] is None and str(got["path_error"]) == "no winds" and len(got["storms"]) == 1

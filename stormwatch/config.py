@@ -77,6 +77,10 @@ class Config:
     growth_rings: tuple = (60, 150)          # km: lightning growing within 60 km -> imminent, within 150 km -> warning
     growth_min_flashes: tuple = (1, 10)      # at least this many flashes in each ring in recent_minutes
     overhead_km: float = 30.0
+    # With steering winds (steering.py): lightning growing within 150 km only warns if a storm's path passes this close
+    # within path_hours, and a storm due within path_hours warns by itself. See results/steering.md.
+    path_km: float = 100.0
+    path_hours: float = 3.0
     cluster_cell_deg: float = 0.25
     min_flashes_per_cluster: int = 3
 
