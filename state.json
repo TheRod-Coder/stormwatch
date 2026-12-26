@@ -1,0 +1,9 @@
+{
+ "alerted_level": "watch",
+ "last_alert": {
+  "at": "2026-12-26T03:50:39.889579+00:00",
+  "title": "STORM IMMINENT: storm arriving now or within the hour",
+  "sent": true,
+  "phones": 2
+ }
+}
