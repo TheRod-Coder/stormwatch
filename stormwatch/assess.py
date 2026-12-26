@@ -134,7 +134,7 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                     f"Lightning overhead or very close ({where}, {s['flashes']} flashes in {cfg.recent_minutes} min).",
                     f"Rayos encima o muy cerca ({where}, {s['flashes']} rayos en {cfg.recent_minutes} min)."))
             elif s["eta_hours"] is not None:
-                eta = s["eta_hours"]      # shown, but no longer raises the level: see the growth rule below
+                eta = s["eta_hours"]      # shown here; the rules below decide what raises the level
                 lines.append(tr(
                     f"Storm {where}, approaching at about {s['closing_kmh']:.0f} km/h, arrival in about {eta:.1f} h.",
                     f"Tormenta a {where}, se acerca a unos {s['closing_kmh']:.0f} km/h, llegaría en unas "
@@ -144,6 +144,14 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                 lines.append(tr(
                     f"Storm {where}, {'moving away or sideways' if known else 'motion unknown yet'}.",
                     f"Tormenta a {where}, {'se aleja o pasa de costado' if known else 'todavía sin rumbo claro'}."))
+        # With steering winds we know each storm's path. In a 2023-2026 replay (results/steering.md), checking it cut
+        # about 8 false alerts a year and caught as many storms.
+        path = lightning.get("path")
+        misses = path is not None and (path["km"] is None or path["km"] > cfg.path_km)
+        if path and path["eta_hours"] is not None and path["eta_hours"] <= cfg.path_hours and level != "imminent":
+            level = raise_to("warning")
+            lines.append(tr(f"A storm's path reaches you within about {max(path['eta_hours'], 0.1):.1f} h.",
+                            f"Por su rumbo, una tormenta te alcanzaría en unas {decimal(max(path['eta_hours'], 0.1), es)} h."))
         g = lightning.get("growth")
         if g:
             (near_km, far_km), (n_near, n_far), (b_near, b_far) = g["km"], g["now"], g["before"]
@@ -154,6 +162,9 @@ def assess(season, forecast, lightning, cfg, now_local=None, ingredients=None, u
                                 f"{cfg.recent_minutes} min): a storm may reach you within 2 h.",
                                 f"Los rayos a menos de {near_km} km aumentan ({b_near} → {n_near} en "
                                 f"{cfg.recent_minutes} min): una tormenta podría llegar en menos de 2 h."))
+            elif n_far >= min_far and n_far > b_far and misses:
+                lines.append(tr(f"Lightning within {far_km} km is growing, but no storm is on a path near you for now.",
+                                f"Los rayos a menos de {far_km} km aumentan, pero por ahora ninguna tormenta viene hacia acá."))
             elif n_far >= min_far and n_far > b_far:
                 level = raise_to("warning")
                 lines.append(tr(f"Lightning within {far_km} km is growing ({b_far} → {n_far} flashes in "

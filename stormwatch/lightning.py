@@ -8,6 +8,7 @@ import numpy as np
 import requests
 
 from .geo import bearing_deg, compass, distance_km
+from .steering import fetch_winds, steer
 
 BUCKET = "https://noaa-goes19.s3.amazonaws.com"
 S3_NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
@@ -84,15 +85,16 @@ def near_mask(lat, lon, cfg):
     return 2 * 6371.0 * np.arcsin(np.sqrt(a)) <= cfg.watch_radius_km
 
 
-def clusters(lat, lon, cfg):
-    """Group flashes into storms: touching grid cells form one storm."""
+def clusters(lat, lon, cfg, with_members=False):
+    """Group flashes into storms: touching grid cells form one storm.
+    with_members: also return the (lat, lon) flashes of each storm, in the same order."""
     if len(lat) == 0:
-        return []
+        return ([], []) if with_members else []
     size = cfg.cluster_cell_deg
     cells = {}
     for i, (a, b) in enumerate(zip(lat, lon)):
         cells.setdefault((int(np.floor(a / size)), int(np.floor(b / size))), []).append(i)
-    seen, out = set(), []
+    seen, out, flashes = set(), [], []
     for cell in cells:
         if cell in seen:
             continue
@@ -112,7 +114,8 @@ def clusters(lat, lon, cfg):
             d = [distance_km(cfg.lat, cfg.lon, x, y) for x, y in zip(la, lo)]
             out.append({"lat": float(la.mean()), "lon": float(lo.mean()),
                         "flashes": len(members), "nearest_km": float(min(d))})
-    return out
+            flashes.append((la, lo))
+    return (out, flashes) if with_members else out
 
 
 def track(recent, earlier, minutes_apart, cfg):
@@ -152,9 +155,17 @@ def fetch_lightning(cfg, now=None, session=None):
     e0, e1 = cfg.earlier_minutes
     e_lat, e_lon, e_files = fetch_window(now - timedelta(minutes=e1), now - timedelta(minutes=e0), cfg, s)
     minutes_apart = (e0 + e1) / 2 - cfg.recent_minutes / 2
-    storms = track(clusters(r_lat, r_lon, cfg), clusters(e_lat, e_lon, cfg), minutes_apart, cfg)
+    recent_storms, members = clusters(r_lat, r_lon, cfg, with_members=True)
+    order = sorted(range(len(recent_storms)), key=lambda i: recent_storms[i]["nearest_km"])      # as track() sorts
+    storms = track([recent_storms[i] for i in order], clusters(e_lat, e_lon, cfg), minutes_apart, cfg)
+    path, path_error = None, None
+    if storms:
+        try:
+            path = steer(storms, [members[i] for i in order], e_lat, e_lon, minutes_apart / 60, fetch_winds(now, s), cfg)
+        except Exception as e:           # without winds, the tracker above and the plain growth rule still work
+            path_error = e
     return {"as_of": now, "files": r_files + e_files, "recent_flashes": int(len(r_lat)), "storms": storms,
-            "growth": growth(r_lat, r_lon, e_lat, e_lon, cfg),
+            "growth": growth(r_lat, r_lon, e_lat, e_lon, cfg), "path": path, "path_error": path_error,
             **predictor_lightning(a_lat, a_lon, r_files, now, cfg, s),
             **strike_summary(a_lat, a_lon, age, cfg)}
 

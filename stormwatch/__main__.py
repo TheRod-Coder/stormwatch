@@ -68,6 +68,7 @@ def build_status(cfg, season, forecast, lightning, result, errors, now):
             "as_of": lightning["as_of"].isoformat(), "recent_flashes": lightning["recent_flashes"],
             "strikes": lightning.get("strikes", []), "strike_count": lightning.get("strike_count", 0),
             "nearest_strike": lightning.get("nearest_strike"), "growth": lightning.get("growth"),
+            "path": lightning.get("path"),
             "storms": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in s.items()}
                        for s in lightning["storms"][:20]],
         },
@@ -218,6 +219,8 @@ def main(argv=None):
     season = safe("season", fetch_season, errors)
     forecast = safe("forecast", lambda: fetch_forecast(cfg), errors)
     lightning = safe("lightning", lambda: fetch_lightning(cfg), errors)
+    if lightning and lightning.get("path_error"):
+        errors.append(f"steering winds: {short_error(lightning['path_error'])}")
     prev_ing = previous_block(args.previous, "ingredients")
     ingredients = safe("ingredients", lambda: fetch_ingredients(cfg, previous=prev_ing), errors)
     upstream = safe("upstream", lambda: fetch_upstream(cfg), errors)

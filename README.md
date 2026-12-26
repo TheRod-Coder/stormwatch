@@ -35,14 +35,16 @@ It combines three free, live layers:
 2k. **INUMET rain gauges** (Uruguay's open data licence, `inumet.py`): hourly rain at six automatic stations. An input to
    Stormwatch's own predictor.
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
-   into storms, matched to where they were about 40 minutes earlier, and turned into an arrival time.
+   into storms. Each storm's path comes from the winds that steer it (NOAA GFS on AWS, no key), a sideways drift and a
+   little of the lightning's own movement over 40 minutes (`steering.py`, tested in `results/steering.md`). If the winds
+   can't be read, the lightning's movement alone is used.
 
-Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (our own prediction gives 15% or more for the next 12 h, a storm likely within 12 h, or lightning growing
-within 150 km), `imminent` (lightning growing within 60 km, or lightning within 30 km).
+Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (our own prediction gives 15% or more for the next 12 h, a storm likely within 12 h, lightning growing
+within 150 km from a storm whose path passes within 100 km, or a storm due within 3 h), `imminent` (lightning growing within 60 km, or lightning within 30 km).
 
 Lessons from the Dec 19-20 2026 false alarm (`results/tracker.md`): the storm tracker's "arrival in X h" was right
 only 12% of the time for a storm within 2 h, because storm centres jump when cells grow or die and storms passing
-50 to 100 km away also get closer for a while. It no longer raises the level; "more lightning close by than
+50 to 100 km away also get closer for a while. That version no longer raises the level; "more lightning close by than
 40 minutes ago" does (right twice as often, and it caught more storms). Forecast models alone also kept promising
 storms that missed: when Stormwatch's own predictor is under its alert level for the next 12 h, a model-only
 "storm within 12 h" is a watch, not a warning.
