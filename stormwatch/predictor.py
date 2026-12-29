@@ -25,6 +25,7 @@ import requests
 from .airmass import air_features
 from .inumet import rain_inputs, recent_rain
 from .smn_wrf import rain_features, run_for
+from .weathernext import PREFIX as GOOGLE
 from .replay import DAY1_MODELS, EXTRA_SHORT, MODELS, WINDOW_H, fetch_model, fetch_truth, window_of, windows_from_hourly
 
 MODEL_FILE = Path(__file__).with_name("predictor_model.json")
@@ -130,9 +131,10 @@ def features(horizon, t0, model_windows, thunder_hours=None, pressure_3h=None, a
     return f
 
 
-# Sources that can fail on their own. Each question has a main model that uses them and a "basic" one that does not,
-# so an outage gives a slightly less sharp answer instead of none.
-ADDED = ("air_", "smnwrf_", "inumet_")
+# Sources that can fail on their own. Each question has a main model that uses them all, a "backup" without Google's
+# WeatherNext, and a "basic" one without any of them, so an outage gives a slightly less sharp answer instead of none.
+ADDED = ("air_", "smnwrf_", "inumet_", GOOGLE)
+MODEL_ORDER = ("horizons", "backup", "basic")
 
 
 def add_airmass(rows, air):
@@ -166,6 +168,12 @@ def add_inumet(rows, series):
             r = {**r, **(rain_inputs(rain) if rain else {})}
         out.append(r)
     return out
+
+
+def add_weathernext(rows, history):
+    """Join the rain Google's WeatherNext 3 expected, from the newest run that was out at that moment."""
+    return [{**r, **history.get(datetime.fromisoformat(r["t0"]).strftime("%Y-%m-%dT%H:%M"), {}).get(r["horizon"], {})}
+            for r in rows]
 
 
 def raw_score(model, x):
@@ -204,11 +212,13 @@ def load_model(path=MODEL_FILE):
 
 
 def live_chances(ingredients, upstream, now, model=None, lightning=None, air=None, rain=None, gauges=None,
-                 inputs=None):
+                 google=None, inputs=None):
     """The predictor's chances from the live check's own data, or None before it has been trained.
     air: airmass.fetch_airmass's answer. rain: smn_wrf.live_features' answer. gauges: inumet.fetch_inumet's
-    answer. Without one of them, a question that needs it is answered by its basic model.
-    inputs: a dict to fill with the values each answer was made from, so that a jump can be explained afterwards."""
+    answer. google: weathernext.fetch_weathernext's inputs per question. Without one of them, a question that needs it
+    is answered by its backup or basic model.
+    inputs: a dict to fill with the values each answer was made from, so that a jump can be explained afterwards. It is
+    published, so Google's numbers are left out: its terms don't allow sharing them."""
     added = {**(air_features(air) if air else {}), **(rain or {}),
              **(rain_inputs(gauges["rain_3h_mm"]) if gauges and gauges.get("rain_3h_mm") else {})}
     model = model or load_model()
@@ -222,12 +232,12 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None, air=Non
     from .ingredients import from_json
     extras = ingredients.get("extras") or {}
     area, prev = from_json(extras.get("area")), from_json(extras.get("prev"))
-    for horizon, m in model["horizons"].items():
-        basic = False
-        if any(n.startswith(ADDED) and n not in added for n in m["names"]):
-            m, basic = (model.get("basic") or {}).get(horizon), True
-            if not m:
-                continue
+    for horizon in model["horizons"]:
+        have = {**added, **((google or {}).get(horizon) or {})}
+        kind, m = next(((k, m) for k in MODEL_ORDER if (m := (model.get(k) or {}).get(horizon))
+                        and all(n in have for n in m["names"] if n.startswith(ADDED))), (None, None))
+        if not m:
+            continue
         if (any(n.endswith(("_area_rain",)) for n in m["names"]) and not area) or \
            (any("_prev_" in n for n in m["names"]) and not prev):
             continue                             # a question asked without its inputs would be unfair
@@ -238,12 +248,13 @@ def live_chances(ingredients, upstream, now, model=None, lightning=None, air=Non
             if not lightning or not lightning.get("glm_recent"):
                 continue                         # without lightning data this question can't be answered fairly
             f.update(lightning_features(lightning["glm_recent"], lightning.get("glm_earlier")))
-        f.update(added)
+        f.update(have)
         p = probability(m, f)
         if inputs is not None:
-            inputs[horizon] = {n: round(float(f.get(n, 0.0)), 3) for n in m["names"]}
+            inputs[horizon] = {n: round(float(f.get(n, 0.0)), 3) for n in m["names"]
+                               if not n.startswith(GOOGLE)}
         alert_at = _cfg().own_warning_chance if horizon == "next12" else m["alert_cut"]
-        out[horizon] = {"chance": round(p, 3), "alert_at": alert_at, **({"basic": True} if basic else {})}
+        out[horizon] = {"chance": round(p, 3), "alert_at": alert_at, **({kind: True} if kind != "horizons" else {})}
     return {"trained": model["trained"], **out}
 
 
@@ -602,6 +613,30 @@ def fit_blend(X, y, sw=None):
 
 
 def train_and_test(rows, learners=("logistic", "trees", "blend")):
+    """The live models and their test. Google's WeatherNext only has history since 2024, so the models without it are
+    trained first, on every year, and become the backup of the ones with it."""
+    plain = [{k: v for k, v in r.items() if not k.startswith(GOOGLE)} for r in rows]
+    model, report = train_without_google(plain, learners)
+    model["backup"] = {}
+    for horizon in HORIZONS:
+        hr = [r for r in rows if r["horizon"] == horizon]
+        names = sorted({k for r in hr for k in r if k.startswith(GOOGLE)})
+        old = model["horizons"].get(horizon)
+        if not names or not old:
+            continue
+        used = old["names"] + names
+        full = [r for r in hr if all(n in r for n in used if n.startswith(ADDED))]
+        fitted, same = fit_question(horizon, full, used, learners), fit_question(horizon, full, old["names"], learners)
+        if not fitted or not same:
+            continue
+        backup_report = report[horizon]
+        model["backup"][horizon], (model["horizons"][horizon], report[horizon]) = old, fitted
+        report[horizon].update({k: backup_report[k] for k in ("too_rare", "without_added") if k in backup_report},
+                               without_google={k: same[1][k] for k in ("predictor", "same_hit_rate", "best")})
+    return model, report
+
+
+def train_without_google(rows, learners):
     model, report = {"trained": date.today().isoformat(), "horizons": {}, "basic": {}}, {}
     for horizon in sorted({r["horizon"] for r in rows}, key=["next12", "tomorrow", "dog"].index):
         hr = [r for r in rows if r["horizon"] == horizon]
@@ -642,10 +677,13 @@ def report_md(report, notes=None):
                   f"| Today's rules | {rl['hit_rate']:.0%} | {rl['false_alarms']:.0%} | {rl['csi']:.2f} |",
                   f"| Predictor, same hit rate (alert at {s['cut']:.0%}) | {s['hit_rate']:.0%} | {s['false_alarms']:.0%} | {s['csi']:.2f} |",
                   f"| Predictor, best balance (alert at {b['cut']:.0%}) | {b['hit_rate']:.0%} | {b['false_alarms']:.0%} | {b['csi']:.2f} |",
-                  *([f"| Without satellite air, SMN 4 km rain and INUMET rain, best balance (alert at {w['best']['cut']:.0%}) | "
+                  *([f"| Without satellite air, SMN 4 km rain, INUMET rain and WeatherNext, best balance (alert at {w['best']['cut']:.0%}) | "
                      f"{w['best']['hit_rate']:.0%} | {w['best']['false_alarms']:.0%} | {w['best']['csi']:.2f} |",
                      "", f"Brier skill without those sources, same moments: {w['predictor']['brier_skill']:.2f}"]
                     if (w := r.get("without_added")) else []),
+                  *(["", f"Without Google's WeatherNext 3, same moments: best balance (alert at {g['best']['cut']:.0%}) "
+                         f"{g['best']['hit_rate']:.0%} hits, {g['best']['false_alarms']:.0%} false alarms, "
+                         f"Brier skill {g['predictor']['brier_skill']:.2f}"] if (g := r.get("without_google")) else []),
                   "", f"Brier skill of the percentage: {r['predictor']['brier_skill']:.2f} "
                       f"(chosen: {r['learner']}; " + ", ".join(f"{k} {v:.2f}" for k, v in r["learners"].items()) + ")",
                   "", "Calibrated: " + (f"yes (a={r['calibration'][0]}, b={r['calibration'][1]})" if r.get("calibration")
@@ -706,7 +744,8 @@ def main(argv=None):
         print(f"app notes: {len(reports)} storm reports, {len(dogs)} dog notes")
         rows = add_lightning(rows, json.loads(gzip.decompress(glm_file.read_bytes())), reports)
         rows += dog_rows(rows, dogs)
-    for name, join in (("airmass", add_airmass), ("smn_wrf", add_smn_wrf), ("inumet", add_inumet)):
+    for name, join in (("airmass", add_airmass), ("smn_wrf", add_smn_wrf), ("inumet", add_inumet),
+                       ("weathernext", add_weathernext)):
         history = args.out / f"{name}.json.gz"
         if history.exists():
             rows = join(rows, json.loads(gzip.decompress(history.read_bytes())))

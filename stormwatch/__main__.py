@@ -24,6 +24,7 @@ from .smn import fetch_smn
 from .smn_wrf import fetch_smn_wrf, live_features
 from .metoffice import fetch_metoffice
 from .tomorrowio import fetch_tomorrow, max_within
+from .weathernext import fetch_weathernext
 from .weather import calm_spells, fetch_weather, storm_hours, use_observed
 from .lightning import fetch_lightning
 from .notify import send_whatsapp
@@ -240,9 +241,12 @@ def main(argv=None):
     rain = safe("smn_wrf", lambda: live_features(smn_wrf, datetime.now(timezone.utc)), errors)
     prev_inumet = previous_block(args.previous, "inumet")
     inumet = safe("inumet", lambda: fetch_inumet(cfg, previous=prev_inumet), errors)
+    prev_google = previous_block(args.previous, "weathernext")
+    google = safe("weathernext", lambda: fetch_weathernext(cfg, previous=prev_google), errors) or {}
     predictor_inputs = {}
     predictor = safe("predictor", lambda: live_chances(ingredients, upstream, datetime.now(timezone.utc),
                                                        lightning=lightning, air=air, rain=rain, gauges=inumet,
+                                                       google=google.get("inputs"),
                                                        inputs=predictor_inputs),
                      errors)
     if weather:
@@ -266,6 +270,7 @@ def main(argv=None):
     status["airmass"] = air
     status["smn_wrf"] = smn_wrf
     status["inumet"] = inumet
+    status["weathernext"] = google.get("block")      # sealed: Google's terms don't allow publishing its forecasts
     status["upstream"] = None if not upstream else {"as_of": upstream["as_of"].isoformat(),
                                                     "stations": upstream["stations"]}
     status["ingredients"] = None if not ingredients else {
