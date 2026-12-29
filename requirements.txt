@@ -4,3 +4,5 @@ requests>=2.31
 pywebpush>=2.0
 h5py>=3.11
 eccodes>=2.38
+earthengine-api>=1.7
+cryptography>=42

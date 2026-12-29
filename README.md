@@ -34,6 +34,11 @@ It combines three free, live layers:
    12 UTC runs, read twice a day. An input to Stormwatch's own predictor.
 2k. **INUMET rain gauges** (Uruguay's open data licence, `inumet.py`): hourly rain at six automatic stations. An input to
    Stormwatch's own predictor.
+2l. **Google WeatherNext 3** (AI weather model through Google Earth Engine, `weathernext.py`): hourly rain from 64 versions
+   of each forecast, a new run every hour. Needs a free non-commercial Earth Engine project with WeatherNext access, and its
+   service account key in the `EARTH_ENGINE_KEY` secret; skipped without one. An input to Stormwatch's own predictor only.
+   Google's terms allow publishing our own storm chance but not its forecasts, so `status.json` holds only an encrypted copy
+   and `predictor_inputs` leaves its inputs out. Google calls the data experimental and not approved for real-world use.
 3. **Storms on their way**: GOES-19 satellite lightning (NOAA open data on AWS) within 400 km. Flashes are grouped
    into storms. Each storm's path comes from the winds that steer it (NOAA GFS on AWS, no key), a sideways drift and a
    little of the lightning's own movement over 40 minutes (`steering.py`, tested in `results/steering.md`). If the winds
@@ -127,10 +132,17 @@ storms from 2023 to 2026, each year with a predictor trained on the others, this
 instead of 50%, and 85% instead of 73% at 3 h, for 46 false alerts a year instead of 42 and about 300 more hours under
 warning a year. The replay leaves out the Met Office, SMN and airport watches. Recheck it after a big retraining.
 
+Rechecked in Dec 2026 with Google's WeatherNext 3 as an input: on 120 storms from 2024 to 2026, the predictor's own
+warnings at 15% came 6 h or more ahead for 90% of storms instead of 82%, for 31 false alerts a year instead of 29. This
+count leaves out every other trigger, so it can't be compared with the numbers above.
+
 - Retrained on the 3rd of each month by the "Monthly predictor retraining" workflow, which keeps the old model if
   the new one tests clearly worse. It can also be run by hand from the Actions tab.
 - If the satellite air data, the SMN 4 km model or INUMET's rain is missing, a backup ("basic") model trained without them answers instead.
-- Their history is in `results/airmass.json.gz`, `results/smn_wrf.json.gz` and `results/inumet.json.gz`; the monthly retraining adds the newest.
+- If only Google's WeatherNext is missing, the "backup" model answers: the same predictor without it. In `status.json` a chance
+  marked `backup` or `basic` came from one of these.
+- Their history is in `results/airmass.json.gz`, `results/smn_wrf.json.gz`, `results/inumet.json.gz` and `results/weathernext.json.gz` (past forecasts by
+  Google WeatherNext 3, CC BY 4.0, reduced to the predictor's inputs); the monthly retraining adds the newest.
 - Checked and left out (Dec 2026): Blitzortung (its terms ban storm warning systems); INPE's LightningCast maps (Brazil;
   promising, but republishing needs INPE's permission); INPE's Canguçu radar (only reaches northeast Uruguay).
 - Training starts in 2023 for the next 12 hours and in January 2024 for tomorrow, when Open-Meteo's archive of day-ahead

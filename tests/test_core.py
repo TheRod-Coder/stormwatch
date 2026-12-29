@@ -847,7 +847,7 @@ def test_inputs_set_too_rarely_are_left_out_of_training():
 
 def test_live_model_has_no_input_it_hardly_ever_saw():
     from stormwatch import predictor as P
-    for part in ("horizons", "basic"):
+    for part in ("horizons", "backup", "basic"):
         names = P.load_model()[part]["next12"]["names"]
         assert "ecmwf_ifs025_thunder" not in names and "icon_seamless_thunder" in names
 
@@ -1033,3 +1033,85 @@ def test_tracker_works_without_winds(monkeypatch):
     monkeypatch.setattr(li, "fetch_winds", broken)
     got = li.fetch_lightning(CFG)
     assert got["path"] is None and str(got["path_error"]) == "no winds" and len(got["storms"]) == 1
+
+
+def _google_points(mm=1.0, hours=range(1, 49)):
+    from stormwatch import weathernext as W
+    return {n: {h: [mm / 1000] * len(W.BANDS) for h in hours} for n in W.AREA}
+
+
+def test_weathernext_reads_the_table_and_makes_inputs_for_both_questions():
+    from stormwatch import weathernext as W
+    run = datetime(2026, 12, 28, 6, tzinfo=timezone.utc)
+    pts = {n: (-34.9 + a, -56.2 + b) for n, (a, b) in W.AREA.items()}
+    table = [["id", "longitude", "latitude", "time", *W.BANDS]]
+    for n, (la, lo) in pts.items():
+        for h in range(1, 49):
+            wet = 0.004 if n == "w" and h == 20 else None if h == 30 else 0.0
+            table.append([f"202612280600_{run + timedelta(hours=h):%Y%m%d%H%M}", lo + 0.03, la - 0.03, 0, *[wet] * len(W.BANDS)])
+    points = W.parse_table(table, run, pts)
+    f = W.rain_inputs(points, 9)                                   # 15:00: the rain west of home comes at 02:00
+    assert f["next12"]["wn3_total_p90_area"] > 0.5 and f["next12"]["wn3_total_p90_sum"] == 0
+    assert f["tomorrow"]["wn3_total_p90_area"] == 0                # one missing hour is fine
+    assert W.rain_inputs(points, 15) is None                       # not enough hours left
+    assert W.parse_table(table, run + timedelta(hours=1), pts) == {}
+
+
+def test_weathernext_live_reuse_outage_and_privacy():
+    import json
+    from stormwatch import weathernext as W
+    now, asked = datetime(2026, 12, 28, 15, 30, tzinfo=timezone.utc), []
+    def read(run):
+        asked.append(run.hour)
+        return _google_points() if run.hour != 8 else {}           # the 08:00 run is not out yet
+    got = W.fetch_weathernext(Config(), now=now, key="k", read=read)
+    assert asked == [8, 7] and got["block"]["run"].startswith("2026-12-28T07")
+    assert set(got["block"]) == {"run", "sealed"} and "0.001" not in json.dumps(got["block"])
+    assert W.fetch_weathernext(Config(), now=now, key="k", read=lambda r: {}, previous=got["block"])["inputs"] == got["inputs"]
+    def down(run):
+        raise OSError("project 123")
+    later = W.fetch_weathernext(Config(), now=now + timedelta(hours=3), key="k", read=down, previous=got["block"])
+    assert later["block"] is got["block"]                          # still covers the next 36 hours
+    for kw in ({"now": now + timedelta(hours=8), "previous": got["block"]}, {"now": now, "previous": got["block"], "key": "new"}):
+        try:
+            W.fetch_weathernext(Config(), **{"key": "k", **kw}, read=down)
+            assert False, "an old or unreadable copy must not be used"
+        except RuntimeError as e:
+            assert "123" not in str(e)
+    assert W.fetch_weathernext(Config(), now=now, key="") is None
+
+
+def test_predictor_uses_todays_model_when_google_is_missing_and_never_publishes_its_inputs():
+    from stormwatch import predictor as P
+    now = datetime(2026, 12, 20, 3, tzinfo=timezone.utc)
+    raw = {m: {} for m in P.MODELS + P.DAY1_MODELS}
+    m = lambda names, bias: {"names": names, "mean": [0] * len(names), "std": [1] * len(names),
+                             "weights": [1] * len(names), "bias": bias, "alert_cut": 0.3}
+    model = {"trained": "t", "horizons": {"tomorrow": m(["season_sin", "air_cape_up", "wn3_total_mean_sum"], 3)},
+             "backup": {"tomorrow": m(["season_sin", "air_cape_up"], 0)}, "basic": {"tomorrow": m(["season_sin"], -3)}}
+    air, google, seen = {"clear_up": 0.9, "CAPE_up": 900.0}, {"tomorrow": {"wn3_total_mean_sum": 0.123}}, {}
+    ask = lambda **kw: P.live_chances({"raw": raw}, {}, now, model=model, **kw)["tomorrow"]
+    full, backup, basic = ask(air=air, google=google, inputs=seen), ask(air=air), ask(google=google)
+    assert full["chance"] > backup["chance"] > basic["chance"]
+    assert backup["backup"] and basic["basic"] and "backup" not in full
+    assert set(seen["tomorrow"]) == {"season_sin", "air_cape_up"}
+
+
+def test_training_keeps_every_year_in_the_backup():
+    import random
+    from stormwatch import predictor as P
+    random.seed(4)
+    start = P.TEST_FROM - timedelta(days=900)
+    rows, history = [], {}
+    for i in range(1200):
+        t, x = start + timedelta(hours=24 * i), random.random()
+        rows.append({"horizon": "next12", "t0": t.isoformat(), "storm": int(random.random() < x * 0.5), "rules": 0,
+                     "signal": random.random()})
+        if i > 300:
+            history[t.strftime("%Y-%m-%dT%H:%M")] = {"next12": {"wn3_total_mean_sum": x}, "tomorrow": {}}
+    model, report = P.train_and_test(P.add_weathernext(rows, history), learners=("logistic",))
+    assert model["horizons"]["next12"]["names"] == ["rules", "signal", "wn3_total_mean_sum"]
+    assert model["backup"]["next12"]["names"] == ["rules", "signal"]
+    r = report["next12"]
+    assert r["predictor"]["brier_skill"] > r["without_google"]["predictor"]["brier_skill"]
+    assert "Without Google's WeatherNext 3" in P.report_md(report)
