@@ -1170,3 +1170,40 @@ def test_alert_wording_keeps_reminders_and_falls_back():
     assert wording(REMIND + TITLES["imminent"], r, ("T", ["a"]), "es") == ("Sigue vigente: T", ["a"])
     assert wording(TITLES["warning"], r, None, "es") == ("AVISO DE TORMENTA: hora de preparar a tu perro", ["everything"])
     assert wording(TITLES["clear"], r, None) == (TITLES["clear"], ["everything"])
+
+
+def test_heads_up_a_day_before():
+    from stormwatch.alerts import decide, heads_up_due
+    from stormwatch.headline import heads_up
+    noon = datetime(2026, 12, 29, 15, tzinfo=timezone.utc)                     # 12:00 in Montevideo
+    due = lambda level="clear", chance=0.3, now=noon, state=None: heads_up_due(level, chance, now, state or {}, CFG)
+    assert due() and due("watch") and not due(chance=0.24) and not due(chance=None)
+    assert not due("warning") and not due("imminent") and not due(state={"alerted_level": "warning"})
+    assert not due(now=noon + timedelta(hours=14)) and due(now=noon + timedelta(hours=19))      # 02:00 no, 07:00 yes
+    sent = {"tomorrow_alert_at": noon.isoformat()}
+    assert not due(now=noon + timedelta(hours=8), state=sent) and due(now=noon + timedelta(hours=20), state=sent)
+    assert decide("clear", noon, sent)[1]["tomorrow_alert_at"]                                   # the levels keep it
+    ing = {"ingredients": {"windows": [{"start": noon + timedelta(hours=3), "models": ["x"]},
+                                       {"start": noon + timedelta(hours=18), "models": ["x"]}]}}
+    title, lines = heads_up(0.98, ing, CFG, now=noon)
+    assert title.startswith("STORM HEADS-UP") and "likely (98% chance) between Wed 00:00 and Thu 00:00" in lines[0]
+    assert "about Wed 06:00" in lines[1]
+    assert "posible (30%" in heads_up(0.3, {}, CFG, "es", noon)[1][0]
+
+
+def test_heads_up_is_sent_once_by_the_live_check(monkeypatch, tmp_path):
+    import json
+    from stormwatch import __main__ as M
+    for name in dir(M):
+        if name.startswith("fetch_"):
+            monkeypatch.setattr(M, name, lambda *a, **k: None)
+    monkeypatch.setattr(M, "live_chances", lambda *a, **k: {"tomorrow": {"chance": 0.6, "alert_at": 0.33}})
+    monkeypatch.setattr(M, "Config", lambda: Config(tomorrow_alert_hours=(0, 24)))
+    monkeypatch.setattr(M, "send_whatsapp", lambda t: False)
+    monkeypatch.setattr(M, "send_care_reminders", lambda: 0)
+    sent = []
+    monkeypatch.setattr(M, "send_push", lambda title, body, spanish=None: sent.append((title, spanish[0])) or 1)
+    args = ["--state", str(tmp_path / "s.json"), "--out", str(tmp_path / "o.json"), "--notify"]
+    assert M.main(args) == 0 and M.main(args) == 0
+    assert len(sent) == 1 and sent[0][0].startswith("STORM HEADS-UP") and sent[0][1].startswith("TORMENTA A LA VISTA")
+    assert json.loads((tmp_path / "s.json").read_text())["tomorrow_alert_at"]

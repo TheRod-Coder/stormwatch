@@ -7,8 +7,10 @@ Rules:
   so a storm that flickers in and out does not send a message every 5 minutes,
   but a warning that comes back after a real lull alerts again.
 - A warning or imminent alert is repeated every 6 hours while it lasts, so a long
-  stormy day never goes quiet on the phone."""
+  stormy day never goes quiet on the phone.
+- Apart from the levels, a heads-up goes out when our own forecast sees a storm 12 to 36 h ahead."""
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from .assess import LEVELS
 
@@ -63,6 +65,20 @@ def decide(level, now, state):
                 now - datetime.fromisoformat(last) >= REMIND_AFTER:
             title = REMIND + TITLES[level]
     return title, state
+
+
+def heads_up_due(level, chance, now, state, cfg):
+    """Should the day-before heads-up go out? Not while a warning is on, at night, or twice in a day.
+    It lives beside the levels: it never changes them, and they never hold it back below a warning."""
+    if chance is None or chance < cfg.tomorrow_alert_chance:
+        return False
+    if "imminent" in (level, state.get("alerted_level")) or "warning" in (level, state.get("alerted_level")):
+        return False
+    start, end = cfg.tomorrow_alert_hours
+    if not start <= now.astimezone(ZoneInfo(cfg.timezone)).hour < end:
+        return False
+    last = state.get("tomorrow_alert_at")
+    return not last or now - datetime.fromisoformat(last) >= timedelta(hours=cfg.tomorrow_alert_gap_h)
 
 
 def wording(title, result, head, lang="en"):
