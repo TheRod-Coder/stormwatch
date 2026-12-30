@@ -10,12 +10,12 @@ from pathlib import Path
 import requests
 
 from .airmass import fetch_airmass
-from .alerts import decide, message, wording
+from .alerts import decide, heads_up_due, message, wording
 from .assess import assess, threshold_for
 from .care import send_care_reminders
 from .config import Config
 from .forecast import fetch_forecast
-from .headline import headline
+from .headline import heads_up, headline
 from .ingredients import fetch_ingredients
 from .inumet import fetch_inumet
 from .predictor import live_chances
@@ -310,6 +310,22 @@ def main(argv=None):
             state["last_alert"] = {"at": now.isoformat(), "title": title, "sent": bool(sent), "phones": phones}
         args.state.parent.mkdir(parents=True, exist_ok=True)
         args.state.write_text(json.dumps(state, indent=1))
+
+        chance = ((predictor or {}).get("tomorrow") or {}).get("chance")
+        if heads_up_due(result["level"], chance, now, state, cfg):
+            texts = safe("heads-up wording", lambda: [heads_up(chance, sources, cfg, lang, now) for lang in ("en", "es")],
+                         errors)
+            if texts:
+                (title, lines), (title_es, lines_es) = texts
+                state["tomorrow_alert_at"] = now.isoformat()
+                if args.notify:
+                    safe("whatsapp", lambda: send_whatsapp(message(title, lines)), errors)
+                    phones = safe("push", lambda: send_push(
+                        title, "\n".join(lines), spanish=(title_es, "\n".join(lines_es))), errors) or 0
+                    print(f"[alert '{title}' pushed to {phones} phone(s)]")
+                else:
+                    print("[alert, --notify is off]\n" + message(title, lines))
+                args.state.write_text(json.dumps(state, indent=1))
 
     if args.notify:         # after the storm alert, which matters more
         safe("pet care reminders", send_care_reminders, errors)

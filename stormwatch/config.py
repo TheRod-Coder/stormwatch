@@ -28,6 +28,13 @@ class Config:
     # ahead instead of 50%, with 46 false alerts a year instead of 42.
     own_warning_chance: float = 0.15
 
+    # A heads-up a day before: our own chance of a storm 12 to 36 h from now. Replaying 117 storms (2024-2026, each year
+    # predicted by a model trained on the others), 25% gave 90% of them a heads-up 6 h or more ahead, with about 86
+    # heads-ups a year, 33 of them wrong. At 33%: 87%, 75 and 25. Rod prefers an extra alert to a missed storm.
+    tomorrow_alert_chance: float = 0.25
+    tomorrow_alert_hours: tuple = (7, 23)     # local time; it can wait for the morning, so it never wakes anyone
+    tomorrow_alert_gap_h: int = 20            # at most about one a day
+
     # Upstream stations (METAR). Thresholds are first guesses until the upstream replay says otherwise.
     upstream_thunder_hours: float = 2.0       # thunder reported in the last 2 h counts
     upstream_max_km: float = 400.0

@@ -47,6 +47,10 @@ It combines three free, live layers:
 Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (our own prediction gives 15% or more for the next 12 h, a storm likely within 12 h, lightning growing
 within 150 km from a storm whose path passes within 100 km, or a storm due within 3 h), `imminent` (lightning growing within 60 km, or lightning within 30 km).
 
+A separate **heads-up** goes out, at most about once a day between 7:00 and 23:00, when our own prediction gives 25% or more for
+12 to 36 h ahead and no warning is on. Replaying 117 storms (2024 to 2026, each year held out), 90% got one 6 h or more ahead,
+for about 86 heads-ups a year, 33 of them wrong.
+
 What the phone says (`headline.py`): a `warning` is the alert to act on ("time to prepare your dog"), with the chance and when
 the first storm is due. An `imminent` alert names only the nearest storm and when it is due, plus another one if that is due
 within 3 h. Every arrival time is tied to its own storm. The page keeps the full list.

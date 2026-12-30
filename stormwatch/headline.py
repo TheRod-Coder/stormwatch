@@ -6,7 +6,7 @@ Here a time is always tied to its own storm, and a storm without an arrival time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .assess import SPANISH_DIRECTIONS, decimal
+from .assess import SPANISH_DIRECTIONS, day_time, decimal
 from .geo import compass
 
 
@@ -27,6 +27,28 @@ def storm_starts(sources, cfg, now, tz):
             if w["chance"] >= cfg.metoffice_chance][:1]
     out = [t if t.tzinfo else t.replace(tzinfo=tz) for t in out]
     return [t for t in out if t < now + timedelta(hours=12)]
+
+
+def heads_up(chance, sources, cfg, lang="en", now=None):
+    """(title, lines) for the day-before heads-up."""
+    es = lang == "es"
+    tr = lambda en, sp: sp if es else en
+    tz = ZoneInfo(cfg.timezone)
+    now = now or datetime.now(timezone.utc)
+    nice = lambda t: day_time((t.astimezone(tz) + timedelta(minutes=30)).replace(minute=0), lang)     # to the hour
+    a, b = nice(now + timedelta(hours=12)), nice(now + timedelta(hours=36))
+    likely = chance >= 0.5
+    lines = [tr(f"Storm {'likely' if likely else 'possible'} ({chance:.0%} chance) between {a} and {b}.",
+                f"Tormenta {'probable' if likely else 'posible'} ({chance:.0%} de probabilidad) entre el {a} y el {b}.")]
+    starts = [w["start"] if w["start"].tzinfo else w["start"].replace(tzinfo=tz)
+              for w in (sources.get("ingredients") or {}).get("windows", []) if w["models"]]
+    starts = [t for t in starts if now + timedelta(hours=12) <= t < now + timedelta(hours=36)]
+    if starts:
+        lines.append(tr(f"Forecasts put it from about {nice(min(starts))}.",
+                        f"Los pronósticos la marcan desde el {nice(min(starts))} aprox."))
+    lines.append(tr("If it still looks that way within 12 hours of it, you'll get a STORM WARNING.",
+                    "Si se mantiene, vas a recibir un AVISO DE TORMENTA cuando falten 12 horas o menos."))
+    return tr("STORM HEADS-UP: plan ahead for your dog", "TORMENTA A LA VISTA: planificá para tu perro"), lines
 
 
 def headline(level, sources, cfg, lang="en", now=None):
