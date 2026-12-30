@@ -10,11 +10,12 @@ from pathlib import Path
 import requests
 
 from .airmass import fetch_airmass
-from .alerts import decide, message, spanish_title
+from .alerts import decide, message, wording
 from .assess import assess, threshold_for
 from .care import send_care_reminders
 from .config import Config
 from .forecast import fetch_forecast
+from .headline import headline
 from .ingredients import fetch_ingredients
 from .inumet import fetch_inumet
 from .predictor import live_chances
@@ -291,13 +292,17 @@ def main(argv=None):
         state = json.loads(args.state.read_text()) if args.state.exists() else {}
         title, state = decide(result["level"], now, state)
         if title:
-            text = message(title, result)
+            # If the short wording fails, the general title and the whole outlook still go out.
+            head, head_es = safe("alert wording", lambda: [headline(result["level"], sources, cfg, lang)
+                                                           for lang in ("en", "es")], errors) or (None, None)
+            title, lines = wording(title, result, head)
+            title_es, lines_es = wording(title, result_es, head_es, "es")
+            text = message(title, lines)
             sent, phones = False, 0
             if args.notify:
                 sent = bool(safe("whatsapp", lambda: send_whatsapp(text), errors))
                 phones = safe("push", lambda: send_push(
-                    title, "\n".join(result["lines"]),
-                    spanish=(spanish_title(title), "\n".join(result_es["lines"]))), errors) or 0
+                    title, "\n".join(lines), spanish=(title_es, "\n".join(lines_es))), errors) or 0
                 sent = sent or bool(phones)
                 print(f"[alert '{title}' pushed to {phones} phone(s)]")
             if not args.notify:

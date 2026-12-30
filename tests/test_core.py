@@ -892,7 +892,7 @@ def test_no_calm_spell_ahead_still_gives_an_alert_text():
     assert not calm["now"] and not calm["next_start"]
     for lang, words in (("en", "no calm spell in the next 48 h"), ("es", "ni un rato de calma")):
         r = assess(None, None, None, CFG, weather={"hours": hours, "calm": calm}, lang=lang)
-        assert words in message("STORM WARNING", r)
+        assert words in message("STORM WARNING", r["lines"])
 
 
 def test_metoffice_waits_for_the_near_files_and_replaces_a_bad_copy(monkeypatch):
@@ -1115,3 +1115,58 @@ def test_training_keeps_every_year_in_the_backup():
     r = report["next12"]
     assert r["predictor"]["brier_skill"] > r["without_google"]["predictor"]["brier_skill"]
     assert "Without Google's WeatherNext 3" in P.report_md(report)
+
+
+NEAR = {"nearest_km": 67.4, "direction": 315, "flashes": 500, "eta_hours": None, "speed_kmh": 52, "path_km": 33.0}
+FAR = {"nearest_km": 316.0, "direction": 266, "flashes": 46, "eta_hours": 7.81, "speed_kmh": 39, "path_km": 199.0}
+NIGHT = datetime(2026, 12, 30, 2, 26, tzinfo=timezone.utc)        # 23:26 in Montevideo
+
+
+def _head(level, storms, lang="en", **sources):
+    from stormwatch.headline import headline
+    strike = sources.pop("strike", None)
+    title, lines = headline(level, {"lightning": {"storms": storms, "nearest_strike": strike}, **sources}, CFG, lang, NIGHT)
+    return title, " ".join(lines)
+
+
+def test_imminent_alert_never_borrows_a_far_storms_time():
+    title, text = _head("imminent", [NEAR, FAR])                  # what went out on Dec 30 2026, with "7.8 h"
+    assert title == "STORM IMMINENT: storm close by"
+    assert "67 km northwest, no arrival time yet" in text and "within 2 h" in text
+    assert "7.8" not in text and "316" not in text
+    title, text = _head("imminent", [dict(NEAR, eta_hours=0.97), FAR])         # five minutes later
+    assert title.endswith("due within the hour") and "due around 00:30, in about 60 min" in text and "316" not in text
+
+
+def test_imminent_alert_overhead_other_storm_and_no_storm():
+    title, text = _head("imminent", [dict(NEAR, nearest_km=12.0), FAR])
+    assert "overhead" in title and "12 km northwest" in text
+    title, text = _head("imminent", [dict(NEAR, path_km=67.4), dict(FAR, nearest_km=90.0, eta_hours=0.8)])
+    assert "within the hour" in title and "not heading toward you" in text and "Another storm: 90 km west" in text
+    title, text = _head("imminent", [], strike={"km": 40, "direction": "north", "minutes_ago": 2})
+    assert "close by" in title and "40 km north" in text and "within 2 h" in text
+    title, text = _head("imminent", [NEAR], "es")
+    assert title.startswith("TORMENTA INMINENTE") and "67 km al noroeste, todavía sin hora de llegada" in text
+
+
+def test_warning_alert_says_what_to_do_and_when():
+    own = lambda c: {"next12": {"chance": c, "alert_at": 0.15}}
+    title, text = _head("warning", [FAR], predictor=own(0.93))
+    assert title == "STORM WARNING: time to prepare your dog"
+    assert "likely in the next 12 hours (93% chance)" in text and "due around 07:15, in about 7.8 h" in text
+    _, text = _head("warning", [NEAR, FAR], predictor=own(0.93))
+    assert text.index("Nearest storm: 67 km northwest, no arrival time yet") < text.index("Another storm on its way: 316 km west")
+    _, text = _head("warning", [], predictor=own(0.2))
+    assert "possible in the next 12 hours (20% chance)" in text and "No arrival time yet" in text
+    ing = {"windows": [{"start": NIGHT + timedelta(hours=6, minutes=34), "models": ["icon_seamless"]}]}
+    assert "from about 06:00" in _head("warning", [], ingredients=ing)[1]
+    title, text = _head("warning", [FAR], "es", predictor=own(0.93))
+    assert "tu perro" in title and "en unas 7,8 h" in text
+
+
+def test_alert_wording_keeps_reminders_and_falls_back():
+    from stormwatch.alerts import REMIND, TITLES, wording
+    r = {"lines": ["everything"]}
+    assert wording(REMIND + TITLES["imminent"], r, ("T", ["a"]), "es") == ("Sigue vigente: T", ["a"])
+    assert wording(TITLES["warning"], r, None, "es") == ("AVISO DE TORMENTA: hora de preparar a tu perro", ["everything"])
+    assert wording(TITLES["clear"], r, None) == (TITLES["clear"], ["everything"])

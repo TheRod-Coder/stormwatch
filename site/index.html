@@ -229,14 +229,14 @@ function $id(id) { return document.getElementById(id); }
 const LEVELS_ES = {
   clear:    { name: "Despejado",  what: "No se espera tormenta pronto." },
   watch:    { name: "Atención",   what: "Posibles tormentas en las próximas 12 a 48 horas." },
-  warning:  { name: "Aviso",      what: "Tormenta probable en pocas horas. Hora de prepararse." },
-  imminent: { name: "Inminente",  what: "Tormenta llegando ahora o en menos de una hora." },
+  warning:  { name: "Aviso",      what: "Puede haber tormenta en las próximas 12 horas. Hora de preparar a tu perro." },
+  imminent: { name: "Inminente",  what: "Tormenta acá o muy cerca: podría llegar en menos de 2 horas." },
 };
 const LEVELS = {
   clear:    { name: "Clear",    color: "var(--clear)",    what: "No storm expected soon." },
   watch:    { name: "Watch",    color: "var(--watch)",    what: "Storms possible in the next 12 to 48 hours." },
-  warning:  { name: "Warning",  color: "var(--warning)",  what: "Storm likely within hours. Time to prepare." },
-  imminent: { name: "Imminent", color: "var(--imminent)", what: "Storm arriving now or within the hour." },
+  warning:  { name: "Warning",  color: "var(--warning)",  what: "A storm may come in the next 12 hours. Time to prepare your dog." },
+  imminent: { name: "Imminent", color: "var(--imminent)", what: "Storm here or close by: it could arrive within 2 hours." },
 };
 if (ES) for (const k in LEVELS) Object.assign(LEVELS[k], LEVELS_ES[k]);
 const PHASES = ES ? { strong_el_nino: "El Niño fuerte", moderate_el_nino: "El Niño moderado",
@@ -382,8 +382,12 @@ function drawThunder(s) {
         ` (${l.strike_count} rayos en 30 min).`
       : `<b>⚡ Lightning ${n.km} km ${n.direction}</b>, ${n.minutes_ago < 1 ? "just now" : n.minutes_ago + " min ago"}` +
         ` (${l.strike_count} strikes in 30 min).`);
-    if (coming) bits.push(say(`A storm is heading this way, arriving in about ${eta(coming.eta_hours)}.`,
-                            `Una tormenta viene hacia acá, llegaría en ${unas(coming.eta_hours)}.`));
+    // Say which storm the time belongs to: a far storm can have a time while a closer one has none yet.
+    const closer = coming && l.storms.filter(x => x.nearest_km < coming.nearest_km).sort((a, b) => a.nearest_km - b.nearest_km)[0];
+    if (coming) bits.push(say(`The storm ${Math.round(coming.nearest_km)} km ${compass(coming.direction)} is heading this way, arriving in about ${eta(coming.eta_hours)}.`,
+                            `La tormenta a ${Math.round(coming.nearest_km)} km al ${compass(coming.direction)} viene hacia acá, llegaría en ${unas(coming.eta_hours)}.`));
+    if (closer && closer.eta_hours == null) bits.push(say(`A closer one, ${Math.round(closer.nearest_km)} km ${compass(closer.direction)}, has no arrival time.`,
+                            `Otra más cercana, a ${Math.round(closer.nearest_km)} km al ${compass(closer.direction)}, no tiene hora de llegada.`));
   }
   if (up.length) bits.push(say("Thunder reported at ", "Truenos en ") + up.slice(0, 3).map(x => x.name).join(", ") + ".");
   el.innerHTML = bits.join(" ");
