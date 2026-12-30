@@ -18,14 +18,14 @@ REMIND = "Still on: "
 REMIND_ES = "Sigue vigente: "
 TITLES = {
     "watch": "Storm watch: storms possible in the next 12 to 48 hours",
-    "warning": "STORM WARNING: storm likely within hours",
-    "imminent": "STORM IMMINENT: storm arriving now or within the hour",
+    "warning": "STORM WARNING: time to prepare your dog",
+    "imminent": "STORM IMMINENT: storm close by",
     "clear": "All clear: the storm has passed",
 }
 TITLES_ES = {
     "watch": "Atención: posibles tormentas en las próximas 12 a 48 horas",
-    "warning": "AVISO DE TORMENTA: tormenta probable en pocas horas",
-    "imminent": "TORMENTA INMINENTE: llega ahora o en menos de una hora",
+    "warning": "AVISO DE TORMENTA: hora de preparar a tu perro",
+    "imminent": "TORMENTA INMINENTE: tormenta muy cerca",
     "clear": "Todo tranquilo: la tormenta ya pasó",
 }
 
@@ -65,5 +65,15 @@ def decide(level, now, state):
     return title, state
 
 
-def message(title, result):
-    return "*" + title + "*\n" + "\n".join("- " + line for line in result["lines"])
+def wording(title, result, head, lang="en"):
+    """(title, lines) to send. head is headline()'s (title, lines) for this level, or None: then the general
+    title and the whole outlook go out."""
+    es = lang == "es"
+    if not head:
+        return (spanish_title(title) if es else title), result["lines"]
+    repeat = (REMIND_ES if es else REMIND) if title.startswith(REMIND) else ""
+    return repeat + head[0], head[1]
+
+
+def message(title, lines):
+    return "*" + title + "*\n" + "\n".join("- " + line for line in lines)

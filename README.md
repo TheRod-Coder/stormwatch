@@ -47,6 +47,10 @@ It combines three free, live layers:
 Levels: `clear`, `watch` (storm likely in 12 to 48 h), `warning` (our own prediction gives 15% or more for the next 12 h, a storm likely within 12 h, lightning growing
 within 150 km from a storm whose path passes within 100 km, or a storm due within 3 h), `imminent` (lightning growing within 60 km, or lightning within 30 km).
 
+What the phone says (`headline.py`): a `warning` is the alert to act on ("time to prepare your dog"), with the chance and when
+the first storm is due. An `imminent` alert names only the nearest storm and when it is due, plus another one if that is due
+within 3 h. Every arrival time is tied to its own storm. The page keeps the full list.
+
 Lessons from the Dec 19-20 2026 false alarm (`results/tracker.md`): the storm tracker's "arrival in X h" was right
 only 12% of the time for a storm within 2 h, because storm centres jump when cells grow or die and storms passing
 50 to 100 km away also get closer for a while. That version no longer raises the level; "more lightning close by than
