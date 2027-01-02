@@ -1,0 +1,2729 @@
+{
+ "generated_at": "2027-01-02T12:45:56.396389+00:00",
+ "level": "clear",
+ "lines": [
+  "Season: strong El Nino (index +2.15, SON 2026). Storm season risk elevated; warning at 40% of runs.",
+  "Next 48 h: no window reaches 40%. Highest is 1% (Mon 03:00).",
+  "Storm ingredients: no model signals a storm in the next 48 h.",
+  "Storms on their way: no lightning within 400 km.",
+  "Upstream airports: no thunder or strong gusts reported.",
+  "Satellite: no fast-growing storm clouds within 150 km.",
+  "Met Office: lightning chance stays under 30% (highest 0%, Mon 03:00).",
+  "Argentina SMN: no storm alerts near the R\u00edo de la Plata.",
+  "Wind: gusts up to 35 km/h in the next 12 h.",
+  "Calm for the next 48 h."
+ ],
+ "errors": [],
+ "push_public_key": "BBryDFzfSSeVVGIPxbBUVtJLhhk5yZUcBHNd1CoujI9Ej2xdznTD_8MDh4Io6qOgBK5enaiaPBu9S3-wzjja2TY",
+ "area": {
+  "lat": -34.9,
+  "lon": -56.2,
+  "radius_km": 400.0
+ },
+ "season": {
+  "period": "SON 2026",
+  "index": 2.15,
+  "phase": "strong_el_nino"
+ },
+ "threshold": 0.4,
+ "forecast": {
+  "models": [
+   "ecmwf_ifs025 (51 runs)",
+   "gfs025 (31 runs)",
+   "icon_seamless (40 runs)"
+  ],
+  "runs": 122,
+  "windows": [
+   {
+    "start": "2027-01-02T09:00:00",
+    "end": "2027-01-02T11:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-02T12:00:00",
+    "end": "2027-01-02T14:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-02T15:00:00",
+    "end": "2027-01-02T17:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-02T18:00:00",
+    "end": "2027-01-02T20:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-02T21:00:00",
+    "end": "2027-01-02T23:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T00:00:00",
+    "end": "2027-01-03T02:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T03:00:00",
+    "end": "2027-01-03T05:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T06:00:00",
+    "end": "2027-01-03T08:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T09:00:00",
+    "end": "2027-01-03T11:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T12:00:00",
+    "end": "2027-01-03T14:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T15:00:00",
+    "end": "2027-01-03T17:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T18:00:00",
+    "end": "2027-01-03T20:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-03T21:00:00",
+    "end": "2027-01-03T23:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-04T00:00:00",
+    "end": "2027-01-04T02:00:00",
+    "probability": 0.0
+   },
+   {
+    "start": "2027-01-04T03:00:00",
+    "end": "2027-01-04T05:00:00",
+    "probability": 0.008
+   },
+   {
+    "start": "2027-01-04T06:00:00",
+    "end": "2027-01-04T08:00:00",
+    "probability": 0.008
+   }
+  ]
+ },
+ "lightning": {
+  "as_of": "2027-01-02T12:44:43.237861+00:00",
+  "recent_flashes": 0,
+  "strikes": [],
+  "strike_count": 0,
+  "nearest_strike": null,
+  "growth": {
+   "km": [
+    60,
+    150
+   ],
+   "now": [
+    0,
+    0
+   ],
+   "before": [
+    0,
+    0
+   ]
+  },
+  "path": null,
+  "storms": []
+ },
+ "lines_es": [
+  "Temporada: El Ni\u00f1o fuerte (\u00edndice +2,15, SON 2026). Riesgo de tormentas elevado; aviso con 40% de las corridas.",
+  "Pr\u00f3ximas 48 h: ning\u00fan per\u00edodo llega a 40%. El m\u00e1s alto es 1% (lun 03:00).",
+  "Ingredientes de tormenta: ning\u00fan modelo marca tormenta en las pr\u00f3ximas 48 h.",
+  "Tormentas en camino: no hay rayos a menos de 400 km.",
+  "Aeropuertos de la regi\u00f3n: sin truenos ni rachas fuertes.",
+  "Sat\u00e9lite: no hay nubes de tormenta creciendo r\u00e1pido a menos de 150 km.",
+  "Met Office: la probabilidad de rayos no llega a 30% (m\u00e1xima 0%, lun 03:00).",
+  "SMN Argentina: sin alertas de tormenta cerca del R\u00edo de la Plata.",
+  "Viento: rachas de hasta 35 km/h en las pr\u00f3ximas 12 h.",
+  "Calma por las pr\u00f3ximas 48 h."
+ ],
+ "predictor": {
+  "trained": "2026-12-29",
+  "next12": {
+   "chance": 0.013,
+   "alert_at": 0.15
+  },
+  "tomorrow": {
+   "chance": 0.01,
+   "alert_at": 0.33
+  }
+ },
+ "predictor_inputs": {
+  "next12": {
+   "air_cape_near": 0.05,
+   "air_cape_up": 0.05,
+   "air_clear_near": 1.0,
+   "air_clear_up": 0.97,
+   "air_ki_near": 0.529,
+   "air_ki_up": 0.625,
+   "air_li_near": 0.402,
+   "air_li_up": 0.493,
+   "air_tpw_near": 0.294,
+   "air_tpw_up": 0.358,
+   "air_tt_near": 0.49,
+   "air_tt_up": 0.557,
+   "ecmwf_ifs025_area_cape": 0.429,
+   "ecmwf_ifs025_area_instability": 0.0,
+   "ecmwf_ifs025_area_rain": 0.0,
+   "ecmwf_ifs025_cape": 0.491,
+   "ecmwf_ifs025_instability": 0.0,
+   "ecmwf_ifs025_prev_cape": 0.0,
+   "ecmwf_ifs025_prev_instability": 0.0,
+   "ecmwf_ifs025_prev_rain": 0.0,
+   "ecmwf_ifs025_prev_thunder": 0.0,
+   "ecmwf_ifs025_rain": 0.0,
+   "ecmwf_ifs025_steady": 0.0,
+   "gfs_seamless_area_cape": 0.0,
+   "gfs_seamless_area_instability": 0.0,
+   "gfs_seamless_area_rain": 0.0,
+   "gfs_seamless_cape": 0.0,
+   "gfs_seamless_instability": 0.0,
+   "gfs_seamless_lid": 0.0,
+   "gfs_seamless_mid_humidity": 0.38,
+   "gfs_seamless_moisture": 0.354,
+   "gfs_seamless_north_flow": 0.0,
+   "gfs_seamless_prev_cape": 0.0,
+   "gfs_seamless_prev_instability": 0.0,
+   "gfs_seamless_prev_rain": 0.0,
+   "gfs_seamless_prev_thunder": 0.0,
+   "gfs_seamless_rain": 0.0,
+   "gfs_seamless_shear": 1.162,
+   "gfs_seamless_steady": 0.0,
+   "icon_seamless_area_cape": 0.381,
+   "icon_seamless_area_instability": 0.0,
+   "icon_seamless_area_rain": 0.0,
+   "icon_seamless_area_thunder": 0.0,
+   "icon_seamless_cape": 0.3,
+   "icon_seamless_instability": 0.0,
+   "icon_seamless_mid_humidity": 0.39,
+   "icon_seamless_moisture": 0.283,
+   "icon_seamless_north_flow": 0.0,
+   "icon_seamless_prev_cape": 0.0,
+   "icon_seamless_prev_instability": 0.0,
+   "icon_seamless_prev_rain": 0.0,
+   "icon_seamless_prev_thunder": 0.0,
+   "icon_seamless_rain": 0.0,
+   "icon_seamless_shear": 1.279,
+   "icon_seamless_steady": 0.0,
+   "icon_seamless_thunder": 0.0,
+   "inumet_rain_artigas": 0.0,
+   "inumet_rain_colonia": 0.0,
+   "inumet_rain_mercedes": 0.0,
+   "inumet_rain_paso": 0.0,
+   "inumet_rain_rocha": 0.0,
+   "inumet_rain_salto": 0.0,
+   "lightning_approach": 0.0,
+   "lightning_growth": 0.0,
+   "lightning_mid": 0.0,
+   "lightning_near": 0.0,
+   "pressure_fall": 0.0,
+   "rules": 0.0,
+   "season_cos": 0.999,
+   "season_sin": 0.034,
+   "smnwrf_heavy100": 0.0,
+   "smnwrf_heavy20": 0.0,
+   "smnwrf_heavy50": 0.0,
+   "smnwrf_max100": 0.0,
+   "smnwrf_max20": 0.0,
+   "smnwrf_max50": 0.0,
+   "smnwrf_rain100": 0.0,
+   "smnwrf_rain20": 0.0,
+   "smnwrf_rain50": 0.0,
+   "smnwrf_soon": 0.0,
+   "thunder_far_upstream": 0.0,
+   "thunder_home": 0.0,
+   "thunder_near_upstream": 0.0
+  },
+  "tomorrow": {
+   "air_cape_near": 0.05,
+   "air_cape_up": 0.05,
+   "air_clear_near": 1.0,
+   "air_clear_up": 0.97,
+   "air_ki_near": 0.529,
+   "air_ki_up": 0.625,
+   "air_li_near": 0.402,
+   "air_li_up": 0.493,
+   "air_tpw_near": 0.294,
+   "air_tpw_up": 0.358,
+   "air_tt_near": 0.49,
+   "air_tt_up": 0.557,
+   "ecmwf_ifs025_area_cape": 0.829,
+   "ecmwf_ifs025_area_instability": 0.0,
+   "ecmwf_ifs025_area_rain": 0.263,
+   "ecmwf_ifs025_area_thunder": 0.0,
+   "ecmwf_ifs025_cape": 0.761,
+   "ecmwf_ifs025_instability": 0.0,
+   "ecmwf_ifs025_rain": 0.0,
+   "ecmwf_ifs025_thunder": 0.0,
+   "gfs_seamless_area_cape": 0.533,
+   "gfs_seamless_area_instability": 0.0,
+   "gfs_seamless_area_rain": 0.0,
+   "gfs_seamless_area_thunder": 0.0,
+   "gfs_seamless_cape": 0.3,
+   "gfs_seamless_instability": 0.0,
+   "gfs_seamless_rain": 0.0,
+   "gfs_seamless_thunder": 0.0,
+   "icon_seamless_area_cape": 0.3,
+   "icon_seamless_area_instability": 0.0,
+   "icon_seamless_area_rain": 0.0,
+   "icon_seamless_area_thunder": 0.0,
+   "icon_seamless_cape": 0.3,
+   "icon_seamless_instability": 0.0,
+   "icon_seamless_rain": 0.0,
+   "icon_seamless_thunder": 0.0,
+   "meteofrance_arpege_world_area_cape": 0.635,
+   "meteofrance_arpege_world_area_instability": 0.0,
+   "meteofrance_arpege_world_area_rain": 0.032,
+   "meteofrance_arpege_world_cape": 0.533,
+   "meteofrance_arpege_world_instability": 0.0,
+   "meteofrance_arpege_world_rain": 0.0,
+   "rules": 0.0,
+   "season_cos": 0.999,
+   "season_sin": 0.034
+  }
+ },
+ "satellite": {
+  "image_time": "2027-01-02T12:30:21+00:00",
+  "minutes_apart": 30,
+  "storms": []
+ },
+ "smn": {
+  "documents": 60,
+  "alerts": []
+ },
+ "metoffice": {
+  "run": "2027-01-02T12:00:00+00:00",
+  "windows": [
+   {
+    "start": "2027-01-02T12:00:00+00:00",
+    "end": "2027-01-02T15:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-02T15:00:00+00:00",
+    "end": "2027-01-02T18:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-02T18:00:00+00:00",
+    "end": "2027-01-02T21:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-02T21:00:00+00:00",
+    "end": "2027-01-03T00:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T00:00:00+00:00",
+    "end": "2027-01-03T03:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T03:00:00+00:00",
+    "end": "2027-01-03T06:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T06:00:00+00:00",
+    "end": "2027-01-03T09:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T09:00:00+00:00",
+    "end": "2027-01-03T12:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T12:00:00+00:00",
+    "end": "2027-01-03T15:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T15:00:00+00:00",
+    "end": "2027-01-03T18:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T18:00:00+00:00",
+    "end": "2027-01-03T21:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-03T21:00:00+00:00",
+    "end": "2027-01-04T00:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-04T00:00:00+00:00",
+    "end": "2027-01-04T03:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.0
+   },
+   {
+    "start": "2027-01-04T03:00:00+00:00",
+    "end": "2027-01-04T06:00:00+00:00",
+    "chance": 0.0,
+    "near": 0.001
+   },
+   {
+    "start": "2027-01-04T06:00:00+00:00",
+    "end": "2027-01-04T09:00:00+00:00",
+    "chance": 0.001,
+    "near": 0.001
+   }
+  ]
+ },
+ "tomorrow": {
+  "fetched": "2027-01-02T12:40:49.494475+00:00",
+  "hours": [
+   {
+    "t": "2027-01-02T12:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T13:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T14:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T15:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T16:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T17:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T18:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T19:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T20:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T21:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T22:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-02T23:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T00:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T01:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T02:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T03:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T04:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T05:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T06:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T07:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T08:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T09:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T10:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T11:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T12:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T13:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T14:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T15:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T16:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T17:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T18:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T19:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T20:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T21:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T22:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-03T23:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T00:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.05,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T01:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T02:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T03:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T04:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T05:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T06:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T07:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T08:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T09:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T10:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T11:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   },
+   {
+    "t": "2027-01-04T12:00:00+00:00",
+    "thunder": 0.0,
+    "rain": 0.0,
+    "storm_code": false
+   }
+  ]
+ },
+ "airmass": {
+  "at": "2027-01-02T12:30:21+00:00",
+  "clear_near": 1.0,
+  "CAPE_near": 0.0,
+  "LI_near": 7.13,
+  "KI_near": 7.63,
+  "TT_near": 34.3,
+  "clear_up": 0.97,
+  "CAPE_up": 0.0,
+  "LI_up": 4.23,
+  "KI_up": 16.24,
+  "TT_up": 39.0,
+  "TPW_near": 20.55,
+  "TPW_up": 25.03
+ },
+ "smn_wrf": {
+  "run": "2027-01-02T00:00:00+00:00",
+  "hours": {
+   "4": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "5": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "6": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.0,
+    0.0
+   ],
+   "7": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.03,
+    0.001,
+    0.0
+   ],
+   "8": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.05,
+    0.002,
+    0.0
+   ],
+   "9": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.05,
+    0.002,
+    0.0
+   ],
+   "10": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.04,
+    0.001,
+    0.0
+   ],
+   "11": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "12": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "13": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "14": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "15": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "16": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "17": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "18": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "19": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "20": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "21": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "22": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "23": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "24": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "25": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "26": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "27": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "28": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "29": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "30": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "inumet": {
+  "at": "2027-01-02T12:00:00+00:00",
+  "rain_3h_mm": {
+   "Colonia": 0,
+   "Mercedes": 0,
+   "Paso de los Toros": 0,
+   "Salto": 0,
+   "Artigas": 0,
+   "Rocha": 0
+  }
+ },
+ "weathernext": {
+  "run": "2027-01-02T05:00:00+00:00",
+  "sealed": "gAAAAABrOOulDQIBstw26DeuvHYp5kZLKW-4ycmvk1G4ygO_IxS52f69ps9XGV_QOYD95WjENBCkguV85affp4B1V81-IAamHIjvdhlzoGru2l6c37HS5UBaRgbGb-yu_3T1IVZVS7TtiVRAwqO4fAmZUe_l-MZYikubR0m-r1LH_LZ1llYesTS-cCUFgOL-RhsoTd9yqkD5gL5xT27gDnOTKsT0Xpp_6BJQUIqruqzOxKIPr8pFSerzU62djZ8Ndvree6NtuSZ_8y93YVGTdSwZhFMkZy4u8bITU7iYazkC5-rh8FCKfmap-5qY_-tlxZ6t4ES2zOQm6ThX5oZ6FexlMHZKtGKBDwBM-Psm3R9xZMC7qURGTY7YCrvJEQpegNReZUfrARcyRXNXHxh3yAvSL4gKRC1Sp408KQcgKhRTHbj4rHUHCz1etM6htUzqVA5sw3R2DPF2_yWpykG9yTg5_nvcTl-DcKk8SxHWkCCHYJ3wD5ZhDtIbr1tP5HnrZNwNxjl2fimMKAO3umFkyYgwIm-tLqS0l__750ht0mhRDpEA8CXSYeGuIR2bQ-Ou8kwzzA2L0moLVz-4b7BBjxJLRLTQklkllDTXd9R0pdz6v8F1OJoFYC64EoJ_Ghm1cIpIQbS6beS1YhfXZ5WMNL-h_HotpE4rNv6EP98G8qN9pTBPqNF2DpdiZxklKRvZLxkwUgtb579bYAE-WVSxOn6eYA9AagKdgRpXc273xPZjiZyhvz6Yt0vYC-vw4FjN6Zg7gPIhXHpCIKE06cFjsHt47Nt-f5cipC7TnGhFOyx8oYan-V5LxY7Zm4B6CSZMBPK-B0DUT6M-yDZ4G12_kpoKAKyObik95LwXZ8l-obrgn2UCVLK1ip522q4DXDTvchg3v8dey6d8ewJ-MwylCb8zxHgYq8Elhetwb6BbtDr0gbqc1YgD0w5UHrwWFPPH_4njnrbL8BXh1DSqi90DpyLet2WLgGgWEnKhuwKNTV1uLtvabY0oqH3HXxjzDh46R8C05oEgWHWcbMmF5aVE5yM9psHl9rZdrb7mg55Bo3ISRRfWwdDNLQq6wx8sOlDsSRHRlQK_hb1jd4XJ79_yTan1SaVFYqKAO8ww8yojKG23YdOR3TMN0q_yhGnSq3-Xz8M7h7cCtmPGVOsZ2JnP-FBN6vUUb0kLMZfh48KEEeTgbgWyDgOOoupYrWkTY2BiAKB_p27hqpWimB9hGXLq_YO5qE4MK4gWBgQgxTTGcrV1dsMWekt4We1lbn_Hj2qCssOMox252-WHQ1z9r-kfEvQjSfrUyG4sWZTVk5O7SDuERphuW-dnFuL_j98ML-Joc-5COxAH6-q88pzwOOTJzMsRVibAlX6mceNLDMeLYNhk9KLNe7ULhDwCKWCE38iotyDO4ESQhR7m2mk9YgkCsY2fZtyprs3_XRnuTIDJWeUW0S8Qhakk21JTAL8VEICYfM_1hsXIQM3NKsALLAiz64THydjmrQKRU9AiYZDH5s_QMFHydl6xJOf5rtKKYoTfUZVrmAIGQQ93uhFA42XqanKD1xhZ-qcLWv2kQd8yInM96gugWcQgJM8J8hX3HIOlS0yNkbXy4vy3-sgrx4hPTqJyVo1b7ZUDMSBl0M5GEq9eJQE87sz5XnwRF6ClUHyZq9Y5jvOt1bU5jGRuOElTx72TvPF-XtltqHObAxco8-nmHj0QMz0_Chl9wTMCZrZPOnOpEwLF2zsk0jqbfq5tki0PHsFu0IrLF13jhb41BEHMNx1mZn7cbzbP0euWRs1_EdaZC5Ip2tkEWKBOJDQ3ahD_tP6UiCcfRVl0-Eozc1-80R3Z_nRSb9HFkN6-XKrdtYxO8qkJVdq3K5pwoaTm76ZVR1wApMH53JLXtQnJGeB5NIAQaNp8tmfSbhuYKJloIF3BBAz-noONXObBK0F2A2sKdv4Oj9XRvWe6pWKRgdywxIcZbfYMMnHZTvKkR-MGR5NbHYsFhIVLpb8pE7NCeLS2NtcogPPcuD1DVU9L6PmL4_johiSBMxXYYxFmJe-b5UdtxE7XSotO5E4p7nrrhquVuU-Xh9iBVB5TMXuYjcp-KrK9-PK1YWHFKbcX7bCyRE_fQnUUcLTag98pvAR_oDBodU-JaGx2phWx2T9KBnSWF-crHE5MFjsQoMxtEhO7Dt2S-uthawpi2Esnukz9E5d7-ivlx1F4zVd_hAOuN1k7Cs5x_9ZoAL5XWu5vACOmMojoWOSW8gEXxxuFpYT7Q82GCaSggPruwPhHeC-xe_qiMlNLx9G3bqjCcqDAzoPs68pHrLpDdsQXROseRQgRA_SpeM1NvoumlMH3Pys4t4b2GmtH_SN5XDWOz2cxRBHUiPCRpQ5jjNESbESXhvqxABEqZcTQ3RY0MF28CKqTSBpcjb0PukU5tL4ZKf38rRkwiW_FZKIWuZrAsZl22hV-WctbJThya4bhymKYXZrk-V1IFZuv7pVqyTBEyx2TPd8b1YbdZWAmGtN56ILxFDSiQYp_6X2fIr9U6LaRlEGoTCnzqykDZh04c5KaJWQgzkNsXc3JCYkjz-5V967Norrg4Z_M5WeLUTDk0m4y84y-EuES2pH5TSGj9AJoR_oerazdXCJobjNUnD2dlQXs-0wXEcuHOaXwUP8tmMc2geaC_tifYjBFif6wgKX-Xf4mSOVDFvzdhaq2xNSoW-cg9c73JSYiEQkB4ngRAF9s7zrc0QpCs-9-nVmEWpUkhdY035Vg0bAox781H3qGym6FK0T0dnd6z_U6ZJR60fmi1oW6J2dqrxzTQfphI5RrOrrzEqw33SVnrSlK22oKy161C51CBmKgdSz2S-XVDBolR4UWTMbs2CC3dY2yMtU8azwLE9-XmLhH_Bkt75IflOKefndc-yPqKPZ_8dwEBzl67Fu6loLP_Yr0GYaza1yNRBJ8z0HHNI8epxa7DABOK8Q1-36rCkPmXhS0lhEcwskH0EtESIkEy3URnFD5pBgLUnMfXSQwd72M0X-udBVb0MJ_l4BMQaYeMjPc3cPbBFMu0jgsYSGVKovQKOQUPy6-y4hfpnGvKJOHd8c5yuU2BTBtxbqJgOdXLXTczYuBfT87wegBZNpawocNffRfpvZNd30SZ5ysVfJIDqKtRF7IqYmH-gDx9kBn42xLW1bvQw9z8JXBgswPTTyvYnxaqwEplCcJTCkZG_31sA_9dCbe6Sy9hjYkJlTRae8QBPBc-T3Uc2G4O_qG0WJMnRPKLcnqn1jZ2afO3o7VHCDmiiVKCrWwf47DXy9gjX6OiAMlvXa-u4O6rX-2vAxRZ5jY5atOPvcVQp6LEuLFRrrA0_zZVazVNeTJghI2nPQHWDMhAJjLzGrufA9ErwheED-y5bJJGbhzo7fmMF6vnr4BbddNMKT8DcWLGnkJTD886DkL_DpllImvtgthHcFrA615gsn6-x6mm8M8e9wKNI2e_JWL9COUX2Unr3Z0V2nnTCptukeuJ5lhrHAuDtAGcDhLSxg3HiVYEIx2cazqZR4_LX1NWJlF8zruhGLqBm4RgJnMPW-atIgJsrdKajdeiw0zdmqemFv8-ztj8igo5gcpLNrjl6_erHvkCEAqe6nLuemI33xYjzmbit8ntnDmqSmhOl2TnE9Vqr8eJkOKYWZRStOue-c7P-XV1fGazhXtxhrgOtNg7VCmrI-YkOcisbTr5ESIXJjY-ck5h_yY7RR5sNsTg63EPUXVvK6sGEDnnd2K4UO6no4SEI605WlG9M5p624yCW3XZt0WsWX1k_ia1P8eK1LOvzl0dJOsjzVbrycvaTIe8MZO1vbi5Y4cT2c_17nUa_y7r_HpTpWdCNVrS1HHg4vEZPmgYCL-MrwXk6CVIOGQ7f2xTrPrW11A1VyQRYr3LFE2tPB1g0trBK9whGx-57cqzw-ON1efpgFV86yCYFhKgbQNCvETtjzHxTIAKcHOZZk-IuJGrcx-mbH6dxk-fGnnUkbFjNxdCAclQqApjK-3QaFUCvuChKN-zRaae9W4-51NCR0hHKyFY4TTsHB2BeYhh5CTJHmjZkpqLjRXw0yOlGsM_tXeaRNrtPJO0kdYdIzldX9yT0ELx6kMAR6D6xSvrA9Htb_3CmjJBsHoyo6wE5C56oZLF0Ytjmzkka6pT2lSJE7rzLcYXYaC-KiAp0c1qkespfqObQscgJJdRzrcqON7pFSQLEpsAJCSmAy5FU1fk9uRs7ZfQM7EQ2Oyh0MFPgi53uq74SopSVD-1xmcrO55kcd3Ns-DItmxa-MLZp0CK7YTw2MFgIq4UQUss-LBaq7Bh5DBqFTWOB2x-Gki-Ds0USaWWur6BeckSTT9AKcHfLDAMYRxNb19DXmEcku6ijXzzFE1BU2ZaCUUpd1CXNbTLStMSdVGeeJKrEi0jmpaoUBlVBghJ8pgU34O5kWsRhlD16op24p9Zlo3MkH-BY5GSCnprOjGniq1qYuhbp2zEN7HHmpUXO2oMQI-Jrz8GGApkxRZbwOi1QZSBTTRXmtD_TsESVsa1bzR9F4wbgpd-2LDEspISl8ilg6tACPo7ABCpaLcvD0gPYU_-o4dySRwstxd319YSUBaJyl8Os_6pBBsRg5xrnW1gwRuqZW-FE74CkaLcj3m8CSpTu59g4Joj69Uwr25vRHiDPk72UX67G8Awy_QqiS57cFxEHkopuZcBJ7g-r9ICAyexIZdZ-WlSAYSqo5D8z7GthWlRNno98WtAQXRC4M3eaHWWJwWmf2QzlXmQ16tL7MNK9Xk9ZttQp36PBEnuE2D5fCDmohM5CSfUsnmXl48swCezpf6PtwH1bDY0-3kiiidmLfy3u1-hDoGFVPCka-JV3fo9b3dZI82XPkV85p8zeWcQSqCpnyDFMMc_UTQmrxNT1e-ssoINhdUTwT9pbdalXWROnkY2mSA3MRKeztBtHoOkxU7xJpiYgMjYwg5NwY5f35CNWceO35z5D3uaZNFhbBDaXh2KLnvGlQrDDWFVzSn9GtNvFpIL5z1OAhL4Ms4oJPSxZ71Q6mDmKb-NAVERmhZuRCBfXLQoko-8NfYXiwUKVWVFA8UrkVkjqhyJLPfb6ZXmTmxkdpGPb89KFv96llWAWVaxi1FnD_qhm8N8IbNx6DFhPoHOoh-8Q644IjLoPWPRZFGb2NyI4aYQgCZhE5c7yWIO_yanqb13PAmrSiFFi9r1JTR-ZCkHrDtDz4E3p-7ZVv_60HV9pZjdphrOKeV8nr22SAVp-lgeUdU21WwoOg-2RttUN4u2gtqFTaZfzkCuOBM11WOot46DfIZALkxCtb3S6yr5QEIeEsmjsAKElu-VPgwPl6rk7yqgGWSMXc4mEL-HFhGsn6LqD4ZbyXLVids0LfffNjmkBcfPtDZwFCc6dqfqVsQBUUqzaFAQvP-r3pLn48MH-SwtDw0Tk2nkXT7y7mq3QXFQlT4uLF5ZzgWxMCIhgg49vawj9pinTCb34z-jy8V9aOmoQfFjsle66jqyscljL8BFKGkBPTuDAoOsDrEJVyP0-w6s6nIewNzjqTrVI6WZb7p8N2cUaH_ksb9tcGbkFde2NWXHlO-IA0XTe8GnOlPv0WZczzfY6ikkpEJ_3_pc-Yj-qlQ27i1yoDjQARRKmfIvYgIrMAxzNIOpr7J4Lpoh8lQYzeI5YORG9BVyd7_3yHtHstyv6IEQE6nDRxg_SaP6FfutRtZCS6_iiKSefMpXd_ElQFhvP2i19-H87DT_XUzWkLaWpldZo21SUvaftrNACSOYgukbftPC991u-8J4O277Y5L38VAoFF7inPVxKKeXIiqYuabXL3oER5pi57r5MAub1CK3GXlu547olE-hBjOiu39qjECvp6xJkQEPOVgesarJRAgu3ih5B3qeYywtwdXNet9QBfYVLZQoZvGdhEIpXay6fURaJWkU3txEb6CUbLyXboZE3hraptonj6ezJCY0TVvu1uViKX67N9rhCWmsjOO7kC5yLAl162QCdVfNCYpefs1a_nljBjJMWQK7rFa3xk_5-R-YxH0yds7TlimYmTOCb84kuCTLIIKOnS_eWURBpCnoD5oZCVvlEp0pHmxFdfEwlPLclSKq2oPfVmWNof652SEx-oI5IdmtAcm40si6_4ObWqcoDx7H5PIv0t4ltagJ8_Q-k3__nHKYpma1e_5rtZCkq6DWF4v1RPk-OmtiVBYHMyzqDbfdhbzdXjg9c_CIwrzVnfmUM-nA4sC6kSXHtMEePo6Jrf-5MMPsLrJbQunaf0u54VKSHF1p1--V3J4fMmgwo4XI8rhz1MTnfx0UZaZfBemXLD9HS0rva48jRZZqGSyrnMvaFJCtktEPiDRohufW9Tg2u53pbqjWIzP3koQhj3qM5VvWUF5OeckxKkIHqzAoAhhzPb8yaEX6jKRdd74Jz74MMsRf3kD9gC8ydGYVKAKqbWXOTzEA6MBFE5ATrgPQcAFrZkEdvM8XQgtormBdlJP8Qc3VrFf-jZX02bFMJo3nTRzun_hPrODJD84UV2H-TmVVY0oL4N-pCRFOjsOBotT8lFwloOtwZGplwEP2tVQ4_wR3M9XEtSihHqHT5A6U6Fg4hOR5AZkO7MUiy58b0WNfb8ZtJ-ClrSIS7CHPtE68OiOzN5q6I7DSWMuvdwvTI2rjkpRz5RxPeg6t45rhkIRpDDy8sXEuYzp4bo37bhdT3b7nV3ZXxTolfu2oOYvc26Skho1fo53ohRMS2M47xN7-tuQkOFPe35Airk1_72wr7GxrOEyziU9dOROB441xUAwDbsIUtssq0e3XPHP_RqyQsqGx7Wmf74HfYJrb8iWrD0y3-VGvTNrp8-jh42WTsAYwlQmM8aaEUX8G6kkWU4s_bdDfUMxM6juyDbvtvK86u3oNktKnv-it0OWauklr-M6NZ6Ktw97pOUDdFZyKFFCCbnb75g162P5fB08C0r9g9jdznuiM0vtjF8Mflp9g-ia5EOyYZNV1dPoyNQnWXf_qJpDYjJDsg67LYX9xnweoX5icweYJCf6aQMhMBWODVWCVzr_KCdMUdRUK4BbOcfACzT4JV-h6gtJIBMd73OAKk1B01jCF5QpzVlZQbBfjhDMed6ZsoCTXtNyUoAKBXJn15tP3uc1GF3hq1WTXKuZT3vE13Tx859afakCzdxiWRoSUX9kxl2O53ZUOszEtoAjQrkH4xzWOx-YCaDEThS75XCv7KW9pZh7oYZfhSC4VPndvYtcuYqOu6UNHWM49O8X9azrbvPJL3x4j5VOprE6ASVr3JQ7rGwwFwqAzGLSgg6fipEiitIeVxxuhWzF_XZsS8NjYGxwtmiMBnd2ggl_Acu5bIn8lSNmg97SfWd7kuharjIv4qLx72Ah4eZ95xpBrFmse0Oqyc3h03eU6AEBZg6LGqOU71DDfA6rPaQ5s2NvGE1-qWz_3EAUULi6nH7zXxQ7pE5qxwAOmjsYU5CK9VHG7GZY2X7oGs4nXMmzH31O9EOnl07ad-EoWdzwdNx4udHiBcEWKyWe_Hgfr8lzUdL5IYwSzWTFLODVFFugmMQ__72q0JjwY0wUi3yHcpy0u8SBKJzKRwMOVZBIH0vovdcIW1EPDpmWvnYaZ5b6gWmAJTRL8U4ZwtwM0xGEEp0MgirXObhl7lJpCmbJ0Yx_ovuEYC_9x9jabawjsL9TUtt3qikJMYFNtGeh_b0gHy-nKmz5j-o_dj0ijNAnBmocva5HpYTaaUvs3NwQ2vCK2Lpvmup220EuibMhVKkgVqIp2TBnvFQVwLSOGOvn6Bx31nTmLlalox8mHsU9FfjOK_aaApZ7nOLBKJd4COPkSPMCBEbXHSO8dXcAsna6REn9jWRV8kiIYOgBN6C9mx0o-Mz9lsWtQbC-fu-MGngECy4_sZFxHLhMxf3vu7tXvR0OL9po45ujuqZNNsQ="
+ },
+ "upstream": {
+  "as_of": "2027-01-02T12:45:27.153534+00:00",
+  "stations": [
+   {
+    "station": "SUMU",
+    "name": "Carrasco (Montevideo)",
+    "distance_km": 19,
+    "direction": "northeast",
+    "lat": -34.83,
+    "lon": -56.01,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 1.0,
+    "max_gust_kt": null,
+    "wind_kt": 4.0,
+    "wind_dir": 350.0,
+    "temp_c": 21.0,
+    "sky_code": 0,
+    "pressure_history": [
+     [
+      "2027-01-01T13:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-01T14:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-01T15:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-01T16:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-01T17:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-01T18:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-01T19:00+00:00",
+      1021.0
+     ],
+     [
+      "2027-01-01T20:00+00:00",
+      1021.0
+     ],
+     [
+      "2027-01-01T21:00+00:00",
+      1021.0
+     ],
+     [
+      "2027-01-01T22:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-01T23:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-02T00:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T01:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T02:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T03:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T04:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T05:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T06:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-02T07:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-02T08:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-02T09:00+00:00",
+      1022.0
+     ],
+     [
+      "2027-01-02T09:31+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T10:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T11:00+00:00",
+      1023.0
+     ],
+     [
+      "2027-01-02T12:00+00:00",
+      1023.0
+     ]
+    ]
+   },
+   {
+    "station": "SULS",
+    "name": "Laguna del Sauce",
+    "distance_km": 101,
+    "direction": "east",
+    "lat": -34.86,
+    "lon": -55.09,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 1.0,
+    "max_gust_kt": null,
+    "wind_kt": 3.0,
+    "wind_dir": 270.0
+   },
+   {
+    "station": "SUCA",
+    "name": "Colonia",
+    "distance_km": 152,
+    "direction": "west",
+    "lat": -34.45,
+    "lon": -57.77,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": null,
+    "max_gust_kt": null,
+    "wind_kt": 9.0,
+    "wind_dir": 40.0
+   },
+   {
+    "station": "SUDU",
+    "name": "Durazno",
+    "distance_km": 175,
+    "direction": "north",
+    "lat": -33.35,
+    "lon": -56.5,
+    "last_report": "2027-01-02T10:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": null,
+    "pressure_3h": null,
+    "max_gust_kt": null,
+    "wind_kt": 5.0,
+    "wind_dir": 70.0
+   },
+   {
+    "station": "SABE",
+    "name": "Aeroparque",
+    "distance_km": 206,
+    "direction": "west",
+    "lat": -34.56,
+    "lon": -58.42,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 1.0,
+    "max_gust_kt": null,
+    "wind_kt": 7.0,
+    "wind_dir": 20.0
+   },
+   {
+    "station": "SAEZ",
+    "name": "Ezeiza",
+    "distance_km": 213,
+    "direction": "west",
+    "lat": -34.82,
+    "lon": -58.54,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 1.0,
+    "max_gust_kt": null,
+    "wind_kt": 11.0,
+    "wind_dir": 20.0
+   },
+   {
+    "station": "SADF",
+    "name": "San Fernando",
+    "distance_km": 224,
+    "direction": "west",
+    "lat": -34.45,
+    "lon": -58.59,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 0.0,
+    "max_gust_kt": null,
+    "wind_kt": 7.0,
+    "wind_dir": 50.0
+   },
+   {
+    "station": "SAAG",
+    "name": "Gualeguaych\u00fa",
+    "distance_km": 306,
+    "direction": "northwest",
+    "lat": -33.01,
+    "lon": -58.61,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 0.0,
+    "max_gust_kt": null,
+    "wind_kt": 5.0,
+    "wind_dir": 50.0
+   },
+   {
+    "station": "SUPU",
+    "name": "Paysand\u00fa",
+    "distance_km": 331,
+    "direction": "northwest",
+    "lat": -32.36,
+    "lon": -58.06,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": -1.0,
+    "pressure_3h": -1.0,
+    "max_gust_kt": null,
+    "wind_kt": 7.0,
+    "wind_dir": 80.0
+   },
+   {
+    "station": "SAZM",
+    "name": "Mar del Plata",
+    "distance_km": 359,
+    "direction": "south",
+    "lat": -37.93,
+    "lon": -57.57,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": -1.0,
+    "pressure_3h": 0.0,
+    "max_gust_kt": null,
+    "wind_kt": 11.0,
+    "wind_dir": 330.0
+   },
+   {
+    "station": "SUSO",
+    "name": "Salto",
+    "distance_km": 419,
+    "direction": "northwest",
+    "lat": -31.44,
+    "lon": -57.98,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": null,
+    "max_gust_kt": null,
+    "wind_kt": 7.0,
+    "wind_dir": 110.0
+   },
+   {
+    "station": "SAAC",
+    "name": "Concordia",
+    "distance_km": 435,
+    "direction": "northwest",
+    "lat": -31.3,
+    "lon": -58.02,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": -1.0,
+    "pressure_3h": 0.0,
+    "max_gust_kt": null,
+    "wind_kt": 7.0,
+    "wind_dir": 120.0
+   },
+   {
+    "station": "SAAR",
+    "name": "Rosario",
+    "distance_km": 478,
+    "direction": "northwest",
+    "lat": -32.9,
+    "lon": -60.78,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 1.0,
+    "pressure_3h": 2.0,
+    "max_gust_kt": null,
+    "wind_kt": 11.0,
+    "wind_dir": 60.0
+   },
+   {
+    "station": "SBPK",
+    "name": "Pelotas",
+    "distance_km": 493,
+    "direction": "northeast",
+    "lat": -31.78,
+    "lon": -52.42,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": -1.0,
+    "pressure_3h": null,
+    "max_gust_kt": null,
+    "wind_kt": 12.0,
+    "wind_dir": 100.0
+   },
+   {
+    "station": "SAAP",
+    "name": "Paran\u00e1",
+    "distance_km": 526,
+    "direction": "northwest",
+    "lat": -31.79,
+    "lon": -60.48,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 1.0,
+    "max_gust_kt": null,
+    "wind_kt": 8.0,
+    "wind_dir": 70.0
+   },
+   {
+    "station": "SAAV",
+    "name": "Santa Fe",
+    "distance_km": 556,
+    "direction": "northwest",
+    "lat": -31.71,
+    "lon": -60.81,
+    "last_report": "2027-01-02T12:00:00+00:00",
+    "weather": "",
+    "thunder_minutes_ago": null,
+    "pressure_1h": 0.0,
+    "pressure_3h": 1.0,
+    "max_gust_kt": null,
+    "wind_kt": 6.0,
+    "wind_dir": 80.0
+   }
+  ]
+ },
+ "ingredients": {
+  "models": [
+   "ecmwf_ifs025",
+   "gfs_seamless",
+   "icon_seamless",
+   "meteofrance_arpege_world"
+  ],
+  "windows": [
+   {
+    "start": "2027-01-02T12:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-02T15:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-02T18:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-02T21:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T00:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T03:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T06:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T09:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T12:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T15:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T18:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-03T21:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-04T00:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-04T03:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-04T06:00:00+00:00",
+    "models": []
+   },
+   {
+    "start": "2027-01-04T09:00:00+00:00",
+    "models": []
+   }
+  ],
+  "extras": {
+   "at": "2027-01-02T12:45:25.902490+00:00",
+   "runs": {
+    "ecmwf_ifs025": {
+     "2027-01-02T15:00:00+00:00": 3901490366,
+     "2027-01-02T18:00:00+00:00": 1745799735,
+     "2027-01-02T21:00:00+00:00": 1745799735,
+     "2027-01-03T00:00:00+00:00": 1745799735,
+     "2027-01-03T03:00:00+00:00": 1745799735,
+     "2027-01-03T06:00:00+00:00": 1745799735,
+     "2027-01-03T09:00:00+00:00": 1745799735,
+     "2027-01-03T12:00:00+00:00": 1513662645,
+     "2027-01-03T15:00:00+00:00": 2351313332,
+     "2027-01-03T18:00:00+00:00": 2717152734,
+     "2027-01-03T21:00:00+00:00": 3883731561,
+     "2027-01-04T00:00:00+00:00": 2759369465
+    },
+    "gfs_seamless": {
+     "2027-01-02T15:00:00+00:00": 3948238911,
+     "2027-01-02T18:00:00+00:00": 3571094369,
+     "2027-01-02T21:00:00+00:00": 1743755241,
+     "2027-01-03T00:00:00+00:00": 962227373,
+     "2027-01-03T03:00:00+00:00": 187142983,
+     "2027-01-03T06:00:00+00:00": 1328659290,
+     "2027-01-03T09:00:00+00:00": 1741614095,
+     "2027-01-03T12:00:00+00:00": 3205077822,
+     "2027-01-03T15:00:00+00:00": 1799028196,
+     "2027-01-03T18:00:00+00:00": 673744697,
+     "2027-01-03T21:00:00+00:00": 3021072957,
+     "2027-01-04T00:00:00+00:00": 3344078360
+    },
+    "icon_seamless": {
+     "2027-01-02T15:00:00+00:00": 3288340165,
+     "2027-01-02T18:00:00+00:00": 383766523,
+     "2027-01-02T21:00:00+00:00": 3311551552,
+     "2027-01-03T00:00:00+00:00": 1180705403,
+     "2027-01-03T03:00:00+00:00": 1056638751,
+     "2027-01-03T06:00:00+00:00": 2827534134,
+     "2027-01-03T09:00:00+00:00": 3324006958,
+     "2027-01-03T12:00:00+00:00": 654075880,
+     "2027-01-03T15:00:00+00:00": 4129636223,
+     "2027-01-03T18:00:00+00:00": 4222854183,
+     "2027-01-03T21:00:00+00:00": 2725482133,
+     "2027-01-04T00:00:00+00:00": 2450052741
+    },
+    "meteofrance_arpege_world": {
+     "2027-01-02T15:00:00+00:00": 1513662645,
+     "2027-01-02T18:00:00+00:00": 1897266038,
+     "2027-01-02T21:00:00+00:00": 1745799735,
+     "2027-01-03T00:00:00+00:00": 1745799735,
+     "2027-01-03T03:00:00+00:00": 1513662645,
+     "2027-01-03T06:00:00+00:00": 1513662645,
+     "2027-01-03T09:00:00+00:00": 1126406644,
+     "2027-01-03T12:00:00+00:00": 1126406644,
+     "2027-01-03T15:00:00+00:00": 165308217,
+     "2027-01-03T18:00:00+00:00": 2795294559,
+     "2027-01-03T21:00:00+00:00": 1126406644,
+     "2027-01-04T00:00:00+00:00": 1126406644
+    }
+   },
+   "area": {
+    "ecmwf_ifs025": {
+     "2027-01-02T12:00:00+00:00": {
+      "cape": 30.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": 30.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": 550.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": 750.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": 760.0,
+      "lifted_index": null,
+      "precipitation": 1.2,
+      "weather_code": 53
+     },
+     "2027-01-04T00:00:00+00:00": {
+      "cape": 1600.0,
+      "lifted_index": null,
+      "precipitation": 0.6,
+      "weather_code": 53
+     },
+     "2027-01-04T03:00:00+00:00": {
+      "cape": 1800.0,
+      "lifted_index": null,
+      "precipitation": 0.06,
+      "weather_code": 51
+     },
+     "2027-01-04T06:00:00+00:00": {
+      "cape": 710.0,
+      "lifted_index": null,
+      "precipitation": 0.03,
+      "weather_code": 51
+     },
+     "2027-01-04T09:00:00+00:00": {
+      "cape": 730.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     }
+    },
+    "gfs_seamless": {
+     "2027-01-02T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 5.0,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 4.4,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 5.8,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 8.0,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 8.1,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 8.1,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 9.0,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 8.8,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 7.4,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 5.1,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 2.4,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": 70.0,
+      "lifted_index": 0.2,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T00:00:00+00:00": {
+      "cape": 190.0,
+      "lifted_index": -1.8,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T03:00:00+00:00": {
+      "cape": 400.0,
+      "lifted_index": -2.6,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T06:00:00+00:00": {
+      "cape": 210.0,
+      "lifted_index": -0.9,
+      "precipitation": 0.1,
+      "weather_code": 51
+     },
+     "2027-01-04T09:00:00+00:00": {
+      "cape": 90.0,
+      "lifted_index": 0.1,
+      "precipitation": 0.0,
+      "weather_code": 3
+     }
+    },
+    "icon_seamless": {
+     "2027-01-02T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": 10.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": 20.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": 10.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": 10.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T00:00:00+00:00": {
+      "cape": 50.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T03:00:00+00:00": {
+      "cape": 100.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T06:00:00+00:00": {
+      "cape": 90.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T09:00:00+00:00": {
+      "cape": 20.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     }
+    },
+    "meteofrance_arpege_world": {
+     "2027-01-02T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": 80.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": 160.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.1,
+      "weather_code": 51
+     },
+     "2027-01-04T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-04T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     }
+    }
+   },
+   "prev": {
+    "ecmwf_ifs025": {
+     "2027-01-02T00:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T03:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T06:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T09:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T12:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": null
+     }
+    },
+    "gfs_seamless": {
+     "2027-01-02T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 8.0,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-02T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 9.3,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-02T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 10.4,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-02T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 6.0,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 6.0,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 4.6,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 5.1,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 7.4,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 9.7,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 12.7,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 13.3,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 9.3,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 8.3,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 6.4,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": 0.0,
+      "lifted_index": 3.4,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": 10.0,
+      "lifted_index": 2.5,
+      "precipitation": 0.0,
+      "weather_code": 3
+     }
+    },
+    "icon_seamless": {
+     "2027-01-02T00:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-02T03:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-02T06:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-02T09:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T12:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-02T15:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-02T18:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-02T21:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T00:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 0
+     },
+     "2027-01-03T03:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T06:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T09:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 1
+     },
+     "2027-01-03T12:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 2
+     },
+     "2027-01-03T15:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T18:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     },
+     "2027-01-03T21:00:00+00:00": {
+      "cape": null,
+      "lifted_index": null,
+      "precipitation": 0.0,
+      "weather_code": 3
+     }
+    }
+   }
+  }
+ },
+ "weather": {
+  "now": {
+   "temp": 21.0,
+   "feels_like": 22.8,
+   "humidity": 62,
+   "code": 0,
+   "rain_mm": 0.0,
+   "wind_kmh": 4.5,
+   "gust_kmh": 9.7,
+   "wind_dir": 140,
+   "pressure_hpa": 1022.6,
+   "time": "2027-01-02 12:45:00+00:00",
+   "observed_at": "2027-01-02T12:00:00+00:00",
+   "model_code": 0
+  },
+  "calm": {
+   "now": true,
+   "until": "2027-01-04 12:00:00+00:00",
+   "next_start": null,
+   "next_end": null,
+   "open_ended": true
+  },
+  "hours": [
+   {
+    "t": "2027-01-02 12:00:00+00:00",
+    "temp": 20.4,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 1.7,
+    "gust_kmh": 9.4,
+    "wind_dir": 72
+   },
+   {
+    "t": "2027-01-02 13:00:00+00:00",
+    "temp": 21.0,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 6.0,
+    "gust_kmh": 10.4,
+    "wind_dir": 143
+   },
+   {
+    "t": "2027-01-02 14:00:00+00:00",
+    "temp": 21.1,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 12.2,
+    "gust_kmh": 18.0,
+    "wind_dir": 144
+   },
+   {
+    "t": "2027-01-02 15:00:00+00:00",
+    "temp": 21.2,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 14.5,
+    "gust_kmh": 21.2,
+    "wind_dir": 137
+   },
+   {
+    "t": "2027-01-02 16:00:00+00:00",
+    "temp": 21.2,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 17.5,
+    "gust_kmh": 24.5,
+    "wind_dir": 130
+   },
+   {
+    "t": "2027-01-02 17:00:00+00:00",
+    "temp": 21.0,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 19.4,
+    "gust_kmh": 27.4,
+    "wind_dir": 123
+   },
+   {
+    "t": "2027-01-02 18:00:00+00:00",
+    "temp": 21.0,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 20.1,
+    "gust_kmh": 28.1,
+    "wind_dir": 118
+   },
+   {
+    "t": "2027-01-02 19:00:00+00:00",
+    "temp": 20.9,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 21.3,
+    "gust_kmh": 29.5,
+    "wind_dir": 114
+   },
+   {
+    "t": "2027-01-02 20:00:00+00:00",
+    "temp": 20.8,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 22.3,
+    "gust_kmh": 31.0,
+    "wind_dir": 109
+   },
+   {
+    "t": "2027-01-02 21:00:00+00:00",
+    "temp": 20.7,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 24.1,
+    "gust_kmh": 32.8,
+    "wind_dir": 104
+   },
+   {
+    "t": "2027-01-02 22:00:00+00:00",
+    "temp": 20.6,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 25.5,
+    "gust_kmh": 34.9,
+    "wind_dir": 98
+   },
+   {
+    "t": "2027-01-02 23:00:00+00:00",
+    "temp": 20.3,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 1,
+    "wind_kmh": 25.1,
+    "gust_kmh": 35.3,
+    "wind_dir": 94
+   },
+   {
+    "t": "2027-01-03 00:00:00+00:00",
+    "temp": 20.3,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 1,
+    "wind_kmh": 25.4,
+    "gust_kmh": 34.9,
+    "wind_dir": 90
+   },
+   {
+    "t": "2027-01-03 01:00:00+00:00",
+    "temp": 20.0,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 24.7,
+    "gust_kmh": 34.9,
+    "wind_dir": 82
+   },
+   {
+    "t": "2027-01-03 02:00:00+00:00",
+    "temp": 19.1,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 23.3,
+    "gust_kmh": 34.2,
+    "wind_dir": 68
+   },
+   {
+    "t": "2027-01-03 03:00:00+00:00",
+    "temp": 17.9,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 20.2,
+    "gust_kmh": 32.4,
+    "wind_dir": 54
+   },
+   {
+    "t": "2027-01-03 04:00:00+00:00",
+    "temp": 17.1,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 2,
+    "wind_kmh": 17.1,
+    "gust_kmh": 29.5,
+    "wind_dir": 47
+   },
+   {
+    "t": "2027-01-03 05:00:00+00:00",
+    "temp": 16.6,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 15.8,
+    "gust_kmh": 25.9,
+    "wind_dir": 44
+   },
+   {
+    "t": "2027-01-03 06:00:00+00:00",
+    "temp": 16.5,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 14.1,
+    "gust_kmh": 24.5,
+    "wind_dir": 44
+   },
+   {
+    "t": "2027-01-03 07:00:00+00:00",
+    "temp": 16.2,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 13.5,
+    "gust_kmh": 22.3,
+    "wind_dir": 42
+   },
+   {
+    "t": "2027-01-03 08:00:00+00:00",
+    "temp": 16.0,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 12.6,
+    "gust_kmh": 21.6,
+    "wind_dir": 41
+   },
+   {
+    "t": "2027-01-03 09:00:00+00:00",
+    "temp": 15.9,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 12.3,
+    "gust_kmh": 20.9,
+    "wind_dir": 32
+   },
+   {
+    "t": "2027-01-03 10:00:00+00:00",
+    "temp": 16.5,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 12.2,
+    "gust_kmh": 20.5,
+    "wind_dir": 19
+   },
+   {
+    "t": "2027-01-03 11:00:00+00:00",
+    "temp": 18.0,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 1,
+    "wind_kmh": 11.0,
+    "gust_kmh": 20.5,
+    "wind_dir": 23
+   },
+   {
+    "t": "2027-01-03 12:00:00+00:00",
+    "temp": 19.7,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 7.7,
+    "gust_kmh": 18.4,
+    "wind_dir": 54
+   },
+   {
+    "t": "2027-01-03 13:00:00+00:00",
+    "temp": 21.1,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 8.0,
+    "gust_kmh": 14.0,
+    "wind_dir": 76
+   },
+   {
+    "t": "2027-01-03 14:00:00+00:00",
+    "temp": 22.2,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 0,
+    "wind_kmh": 10.1,
+    "gust_kmh": 14.8,
+    "wind_dir": 100
+   },
+   {
+    "t": "2027-01-03 15:00:00+00:00",
+    "temp": 22.5,
+    "rain_mm": 0.0,
+    "rain_prob": 0,
+    "code": 1,
+    "wind_kmh": 15.4,
+    "gust_kmh": 20.5,
+    "wind_dir": 109
+   },
+   {
+    "t": "2027-01-03 16:00:00+00:00",
+    "temp": 22.6,
+    "rain_mm": 0.0,
+    "rain_prob": 1,
+    "code": 1,
+    "wind_kmh": 19.7,
+    "gust_kmh": 26.3,
+    "wind_dir": 114
+   },
+   {
+    "t": "2027-01-03 17:00:00+00:00",
+    "temp": 22.8,
+    "rain_mm": 0.0,
+    "rain_prob": 1,
+    "code": 1,
+    "wind_kmh": 21.3,
+    "gust_kmh": 28.4,
+    "wind_dir": 122
+   },
+   {
+    "t": "2027-01-03 18:00:00+00:00",
+    "temp": 23.0,
+    "rain_mm": 0.0,
+    "rain_prob": 2,
+    "code": 1,
+    "wind_kmh": 22.2,
+    "gust_kmh": 29.5,
+    "wind_dir": 117
+   },
+   {
+    "t": "2027-01-03 19:00:00+00:00",
+    "temp": 23.3,
+    "rain_mm": 0.0,
+    "rain_prob": 2,
+    "code": 2,
+    "wind_kmh": 20.3,
+    "gust_kmh": 29.9,
+    "wind_dir": 105
+   },
+   {
+    "t": "2027-01-03 20:00:00+00:00",
+    "temp": 23.6,
+    "rain_mm": 0.0,
+    "rain_prob": 2,
+    "code": 3,
+    "wind_kmh": 18.1,
+    "gust_kmh": 27.0,
+    "wind_dir": 107
+   },
+   {
+    "t": "2027-01-03 21:00:00+00:00",
+    "temp": 23.7,
+    "rain_mm": 0.0,
+    "rain_prob": 2,
+    "code": 3,
+    "wind_kmh": 19.1,
+    "gust_kmh": 24.8,
+    "wind_dir": 108
+   },
+   {
+    "t": "2027-01-03 22:00:00+00:00",
+    "temp": 23.4,
+    "rain_mm": 0.0,
+    "rain_prob": 4,
+    "code": 3,
+    "wind_kmh": 22.8,
+    "gust_kmh": 29.2,
+    "wind_dir": 95
+   },
+   {
+    "t": "2027-01-03 23:00:00+00:00",
+    "temp": 23.0,
+    "rain_mm": 0.0,
+    "rain_prob": 6,
+    "code": 3,
+    "wind_kmh": 25.9,
+    "gust_kmh": 33.1,
+    "wind_dir": 83
+   },
+   {
+    "t": "2027-01-04 00:00:00+00:00",
+    "temp": 23.0,
+    "rain_mm": 0.0,
+    "rain_prob": 8,
+    "code": 3,
+    "wind_kmh": 25.9,
+    "gust_kmh": 36.7,
+    "wind_dir": 84
+   },
+   {
+    "t": "2027-01-04 01:00:00+00:00",
+    "temp": 23.1,
+    "rain_mm": 0.0,
+    "rain_prob": 10,
+    "code": 3,
+    "wind_kmh": 14.7,
+    "gust_kmh": 33.8,
+    "wind_dir": 79
+   },
+   {
+    "t": "2027-01-04 02:00:00+00:00",
+    "temp": 22.9,
+    "rain_mm": 0.0,
+    "rain_prob": 12,
+    "code": 1,
+    "wind_kmh": 13.6,
+    "gust_kmh": 19.4,
+    "wind_dir": 67
+   },
+   {
+    "t": "2027-01-04 03:00:00+00:00",
+    "temp": 22.9,
+    "rain_mm": 0.0,
+    "rain_prob": 14,
+    "code": 2,
+    "wind_kmh": 12.6,
+    "gust_kmh": 18.4,
+    "wind_dir": 68
+   },
+   {
+    "t": "2027-01-04 04:00:00+00:00",
+    "temp": 22.8,
+    "rain_mm": 0.0,
+    "rain_prob": 15,
+    "code": 0,
+    "wind_kmh": 13.7,
+    "gust_kmh": 18.4,
+    "wind_dir": 56
+   },
+   {
+    "t": "2027-01-04 05:00:00+00:00",
+    "temp": 22.4,
+    "rain_mm": 0.0,
+    "rain_prob": 15,
+    "code": 1,
+    "wind_kmh": 16.2,
+    "gust_kmh": 22.3,
+    "wind_dir": 31
+   },
+   {
+    "t": "2027-01-04 06:00:00+00:00",
+    "temp": 22.1,
+    "rain_mm": 0.0,
+    "rain_prob": 14,
+    "code": 3,
+    "wind_kmh": 13.3,
+    "gust_kmh": 22.0,
+    "wind_dir": 25
+   },
+   {
+    "t": "2027-01-04 07:00:00+00:00",
+    "temp": 22.0,
+    "rain_mm": 0.0,
+    "rain_prob": 10,
+    "code": 3,
+    "wind_kmh": 10.7,
+    "gust_kmh": 18.7,
+    "wind_dir": 29
+   },
+   {
+    "t": "2027-01-04 08:00:00+00:00",
+    "temp": 21.8,
+    "rain_mm": 0.0,
+    "rain_prob": 6,
+    "code": 3,
+    "wind_kmh": 11.5,
+    "gust_kmh": 17.3,
+    "wind_dir": 29
+   },
+   {
+    "t": "2027-01-04 09:00:00+00:00",
+    "temp": 21.5,
+    "rain_mm": 0.0,
+    "rain_prob": 2,
+    "code": 3,
+    "wind_kmh": 11.4,
+    "gust_kmh": 16.9,
+    "wind_dir": 35
+   },
+   {
+    "t": "2027-01-04 10:00:00+00:00",
+    "temp": 21.6,
+    "rain_mm": 0.0,
+    "rain_prob": 1,
+    "code": 3,
+    "wind_kmh": 11.1,
+    "gust_kmh": 18.4,
+    "wind_dir": 44
+   },
+   {
+    "t": "2027-01-04 11:00:00+00:00",
+    "temp": 22.3,
+    "rain_mm": 0.0,
+    "rain_prob": 1,
+    "code": 3,
+    "wind_kmh": 11.3,
+    "gust_kmh": 17.6,
+    "wind_dir": 47
+   }
+  ]
+ }
+}

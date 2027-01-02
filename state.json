@@ -1,0 +1,9 @@
+{
+ "alerted_level": "clear",
+ "last_alert": {
+  "at": "2027-01-01T19:01:14.413865+00:00",
+  "title": "Storm watch: storms possible in the next 12 to 48 hours",
+  "sent": true,
+  "phones": 2
+ }
+}
